@@ -211,6 +211,9 @@ private fun GameDetailContent(
 
         Column(modifier = Modifier.padding(16.dp)) {
             Text(text = game.name, color = SteamTextPrimary, fontSize = 22.sp)
+            if (game.englishName.isNotEmpty()) {
+                Text(text = game.englishName, color = SteamTextMuted, fontSize = 14.sp)
+            }
             Spacer(modifier = Modifier.height(12.dp))
             PriceSection(game = game)
 

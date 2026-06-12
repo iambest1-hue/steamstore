@@ -189,7 +189,8 @@ class GameDetailViewModel @Inject constructor(
             try {
                 val game = gameRepository.fetchGameDetail(appId)
                 if (game != null) {
-                    _uiState.value = UiState.Success(game)
+                    val enriched = enrichWithEnglishName(game)
+                    _uiState.value = UiState.Success(enriched)
                 } else if (cached == null) {
                     _uiState.value = UiState.Error("无法加载游戏详情")
                 }
@@ -198,6 +199,20 @@ class GameDetailViewModel @Inject constructor(
                     _uiState.value = UiState.Error(e.message ?: "未知错误")
                 }
             }
+        }
+    }
+
+    private suspend fun enrichWithEnglishName(game: GameInfo): GameInfo {
+        return try {
+            val response = apiService.getAppDetail(game.appId, language = "english")
+            val englishName = response[game.appId.toString()]?.data?.name ?: ""
+            if (englishName.isNotEmpty() && englishName != game.name) {
+                game.copy(englishName = englishName)
+            } else {
+                game
+            }
+        } catch (_: Exception) {
+            game
         }
     }
 }

@@ -3,6 +3,7 @@ package com.iambest1.steamstore.data.api.model
 data class GameInfo(
     val appId: Int,
     val name: String,
+    val englishName: String = "",
     val shortDescription: String,
     val headerImage: String,
     val isFree: Boolean,
