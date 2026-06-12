@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Store
@@ -43,6 +44,7 @@ import com.iambest1.steamstore.ui.library.LibraryScreen
 import com.iambest1.steamstore.ui.login.LoginScreen
 import com.iambest1.steamstore.ui.profile.ProfileScreen
 import com.iambest1.steamstore.ui.store.StoreScreen
+import com.iambest1.steamstore.ui.wishlist.WishlistScreen
 import com.iambest1.steamstore.ui.theme.SteamButtonBlue
 import com.iambest1.steamstore.ui.theme.SteamDarkNavy
 import com.iambest1.steamstore.ui.theme.SteamLightBlue
@@ -52,6 +54,7 @@ import com.iambest1.steamstore.ui.theme.SteamTextPrimary
 sealed class Screen(val route: String, val label: String, val icon: ImageVector) {
     data object Store : Screen("store", "商店", Icons.Filled.Store)
     data object Library : Screen("library", "库", Icons.Filled.PlayArrow)
+    data object Wishlist : Screen("wishlist", "心愿单", Icons.Filled.FavoriteBorder)
     data object Profile : Screen("profile", "个人资料", Icons.Filled.Person)
 }
 
@@ -74,7 +77,7 @@ private fun MainContent() {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
 
-    val bottomTabs = listOf(Screen.Store, Screen.Library, Screen.Profile)
+    val bottomTabs = listOf(Screen.Store, Screen.Library, Screen.Wishlist, Screen.Profile)
     val showBottomBar = currentDestination?.route in bottomTabs.map { it.route }
 
     Scaffold(
@@ -126,6 +129,11 @@ private fun MainContent() {
             }
             composable(Screen.Library.route) {
                 LibraryScreen(
+                    onGameClick = { appId -> navController.navigate("detail/$appId") }
+                )
+            }
+            composable(Screen.Wishlist.route) {
+                WishlistScreen(
                     onGameClick = { appId -> navController.navigate("detail/$appId") }
                 )
             }

@@ -6,6 +6,7 @@ import com.iambest1.steamstore.data.local.AppDatabase
 import com.iambest1.steamstore.data.local.CartDao
 import com.iambest1.steamstore.data.local.OwnedGameDao
 import com.iambest1.steamstore.data.local.UserDao
+import com.iambest1.steamstore.data.local.WishlistDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -40,5 +41,10 @@ object DatabaseModule {
     @Provides
     fun provideCartDao(database: AppDatabase): CartDao {
         return database.cartDao()
+    }
+
+    @Provides
+    fun provideWishlistDao(database: AppDatabase): WishlistDao {
+        return database.wishlistDao()
     }
 }

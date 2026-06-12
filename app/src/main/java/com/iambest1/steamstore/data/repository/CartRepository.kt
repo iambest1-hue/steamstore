@@ -5,6 +5,7 @@ import com.iambest1.steamstore.data.local.CartEntity
 import com.iambest1.steamstore.data.local.OwnedGameDao
 import com.iambest1.steamstore.data.local.OwnedGameEntity
 import com.iambest1.steamstore.data.local.UserDao
+import com.iambest1.steamstore.data.local.WishlistDao
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -13,7 +14,8 @@ import javax.inject.Singleton
 class CartRepository @Inject constructor(
     private val cartDao: CartDao,
     private val ownedGameDao: OwnedGameDao,
-    private val userDao: UserDao
+    private val userDao: UserDao,
+    private val wishlistDao: WishlistDao
 ) {
     fun getCartItems(userId: Long): Flow<List<CartEntity>> = cartDao.getCartItems(userId)
 
@@ -51,6 +53,7 @@ class CartRepository @Inject constructor(
                     pricePaid = item.price
                 )
             )
+            wishlistDao.delete(userId, item.appId)
         }
         cartDao.clearAll(userId)
         return CheckoutResult.Success(items.size, total)

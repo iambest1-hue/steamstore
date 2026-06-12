@@ -82,6 +82,7 @@ fun GameDetailScreen(
     val uiState by viewModel.uiState.collectAsState()
     val isOwned by viewModel.isOwned.collectAsState()
     val isInCart by viewModel.isInCart.collectAsState()
+    val isInWishlist by viewModel.isInWishlist.collectAsState()
     val isActionProcessing by viewModel.isActionProcessing.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     var showRefundDialog by remember { mutableStateOf(false) }
@@ -115,9 +116,11 @@ fun GameDetailScreen(
                     game = state.data,
                     isOwned = isOwned,
                     isInCart = isInCart,
+                    isInWishlist = isInWishlist,
                     isProcessing = isActionProcessing,
                     onAddToCart = viewModel::addToCart,
                     onAcquireFree = viewModel::acquireFreeGame,
+                    onToggleWishlist = viewModel::toggleWishlist,
                     onNavigateToCart = onNavigateToCart,
                     onRefundClick = { showRefundDialog = true },
                     modifier = Modifier.padding(paddingValues)
@@ -144,9 +147,11 @@ private fun GameDetailContent(
     game: GameInfo,
     isOwned: Boolean,
     isInCart: Boolean,
+    isInWishlist: Boolean,
     isProcessing: Boolean,
     onAddToCart: () -> Unit,
     onAcquireFree: () -> Unit,
+    onToggleWishlist: () -> Unit,
     onNavigateToCart: (() -> Unit)?,
     onRefundClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -235,6 +240,18 @@ private fun GameDetailContent(
                         colors = ButtonDefaults.buttonColors(containerColor = SteamButtonBlue, contentColor = SteamTextPrimary)
                     ) { Text("添加至购物车") }
                 }
+            }
+
+            if (!isOwned && !game.isFree && !isProcessing) {
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = onToggleWishlist,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(4.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = if (isInWishlist) SteamLightBlue else SteamTextMuted
+                    )
+                ) { Text(if (isInWishlist) "♥ 已在心愿单" else "♡ 添加至心愿单") }
             }
 
             Spacer(modifier = Modifier.height(16.dp))

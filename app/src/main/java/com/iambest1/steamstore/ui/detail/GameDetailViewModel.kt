@@ -9,6 +9,7 @@ import com.iambest1.steamstore.data.repository.GameRepository
 import com.iambest1.steamstore.data.repository.LibraryRepository
 import com.iambest1.steamstore.data.repository.RefundResult
 import com.iambest1.steamstore.data.repository.UserRepository
+import com.iambest1.steamstore.data.repository.WishlistRepository
 import com.iambest1.steamstore.ui.components.UiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -31,7 +32,8 @@ class GameDetailViewModel @Inject constructor(
     private val gameRepository: GameRepository,
     private val libraryRepository: LibraryRepository,
     private val cartRepository: CartRepository,
-    private val userRepository: UserRepository
+    private val userRepository: UserRepository,
+    private val wishlistRepository: WishlistRepository
 ) : ViewModel() {
 
     private val appId: Int = savedStateHandle["appId"] ?: 0
@@ -47,6 +49,11 @@ class GameDetailViewModel @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     val isInCart: StateFlow<Boolean> = userRepository.currentUserId.flatMapLatest { userId ->
         if (userId != null) cartRepository.isInCart(userId, appId) else flowOf(false)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val isInWishlist: StateFlow<Boolean> = userRepository.currentUserId.flatMapLatest { userId ->
+        if (userId != null) wishlistRepository.isInWishlist(userId, appId) else flowOf(false)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     private val _message = MutableSharedFlow<String>()
@@ -87,6 +94,20 @@ class GameDetailViewModel @Inject constructor(
             libraryRepository.purchaseGame(userId, game.appId, game.name, game.headerImage, 0.0)
             isActionProcessing.value = false
             _message.emit("${game.name} 已加入游戏库")
+        }
+    }
+
+    fun toggleWishlist() {
+        val game = (_uiState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            val userId = userRepository.currentUserId.first() ?: return@launch
+            if (isInWishlist.value) {
+                wishlistRepository.remove(userId, appId)
+                _message.emit("已从心愿单移除")
+            } else {
+                wishlistRepository.add(userId, game.appId, game.name, game.headerImage, game.finalPrice)
+                _message.emit("${game.name} 已添加至心愿单")
+            }
         }
     }
 
