@@ -43,6 +43,7 @@ import com.iambest1.steamstore.ui.detail.GameDetailScreen
 import com.iambest1.steamstore.ui.library.LibraryScreen
 import com.iambest1.steamstore.ui.login.LoginScreen
 import com.iambest1.steamstore.ui.profile.ProfileScreen
+import com.iambest1.steamstore.ui.search.SearchScreen
 import com.iambest1.steamstore.ui.store.StoreScreen
 import com.iambest1.steamstore.ui.wishlist.WishlistScreen
 import com.iambest1.steamstore.ui.theme.SteamButtonBlue
@@ -124,7 +125,8 @@ private fun MainContent() {
         ) {
             composable(Screen.Store.route) {
                 StoreScreen(
-                    onGameClick = { appId -> navController.navigate("detail/$appId") }
+                    onGameClick = { appId -> navController.navigate("detail/$appId") },
+                    onSearchClick = { navController.navigate("search") }
                 )
             }
             composable(Screen.Library.route) {
@@ -139,6 +141,12 @@ private fun MainContent() {
             }
             composable(Screen.Profile.route) {
                 ProfileScreen()
+            }
+            composable("search") {
+                SearchScreen(
+                    onBack = { navController.popBackStack() },
+                    onGameClick = { appId -> navController.navigate("detail/$appId") }
+                )
             }
             composable(
                 route = "detail/{appId}",

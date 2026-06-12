@@ -5,11 +5,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -17,6 +19,11 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -26,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil3.compose.AsyncImage
 import com.iambest1.steamstore.data.api.model.GameInfo
@@ -34,12 +42,14 @@ import com.iambest1.steamstore.ui.components.LoadingScreen
 import com.iambest1.steamstore.ui.components.UiState
 import com.iambest1.steamstore.ui.theme.SteamDarkBlue
 import com.iambest1.steamstore.ui.theme.SteamLightBlue
+import com.iambest1.steamstore.ui.theme.SteamMediumBlue
 import com.iambest1.steamstore.ui.theme.SteamTextMuted
 import kotlinx.coroutines.delay
 
 @Composable
 fun StoreScreen(
     onGameClick: (Int) -> Unit,
+    onSearchClick: () -> Unit = {},
     viewModel: StoreViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -58,7 +68,8 @@ fun StoreScreen(
             is UiState.Success -> {
                 StoreContent(
                     storeData = state.data,
-                    onGameClick = onGameClick
+                    onGameClick = onGameClick,
+                    onSearchClick = onSearchClick
                 )
             }
         }
@@ -69,6 +80,7 @@ fun StoreScreen(
 private fun StoreContent(
     storeData: StoreData,
     onGameClick: (Int) -> Unit,
+    onSearchClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     LazyVerticalGrid(
@@ -80,6 +92,23 @@ private fun StoreContent(
             start = 8.dp, end = 8.dp, bottom = 8.dp
         )
     ) {
+        item(span = { GridItemSpan(2) }) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(SteamMediumBlue)
+                    .clickable(onClick = onSearchClick)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Filled.Search, contentDescription = null, tint = SteamTextMuted, modifier = Modifier.size(20.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("搜索游戏", color = SteamTextMuted, fontSize = 14.sp)
+            }
+        }
+
         item(span = { GridItemSpan(2) }) {
             BannerCarousel(
                 games = storeData.bannerGames,
