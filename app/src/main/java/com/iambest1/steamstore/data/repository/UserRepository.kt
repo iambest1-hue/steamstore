@@ -5,7 +5,7 @@ import com.iambest1.steamstore.data.local.UserDao
 import com.iambest1.steamstore.data.local.UserEntity
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import javax.inject.Inject
@@ -36,18 +36,16 @@ class UserRepository @Inject constructor(
         sessionManager.clear()
     }
 
-    suspend fun setAvatar(url: String) {
-        val userId = sessionManager.currentUserId.firstOrNull() ?: return
+    suspend fun setAvatar(userId: Long, url: String) {
         userDao.updateAvatar(userId, url)
     }
 
-    suspend fun updateTopUpSettings(amount: Double, frequency: String) {
-        val userId = sessionManager.currentUserId.firstOrNull() ?: return
+    suspend fun updateTopUpSettings(userId: Long, amount: Double, frequency: String) {
         userDao.updateTopUpSettings(userId, amount, frequency)
     }
 
     suspend fun checkAndApplyTopUp(userId: Long? = null) {
-        val id = userId ?: sessionManager.currentUserId.firstOrNull() ?: return
+        val id = userId ?: sessionManager.currentUserId.first() ?: return
         val user = userDao.getUserByIdOnce(id) ?: return
         if (user.autoTopUpAmount <= 0) return
 

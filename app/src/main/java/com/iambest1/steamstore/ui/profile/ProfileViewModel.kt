@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.iambest1.steamstore.data.local.UserEntity
 import com.iambest1.steamstore.data.repository.UserRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -19,16 +21,26 @@ class ProfileViewModel @Inject constructor(
     val user: StateFlow<UserEntity?> = userRepository.currentUser
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
+    private val _toastMessage = MutableSharedFlow<String>()
+    val toastMessage: SharedFlow<String> = _toastMessage
+
     init {
         viewModelScope.launch { userRepository.checkAndApplyTopUp() }
     }
 
     fun setAvatar(url: String) {
-        viewModelScope.launch { userRepository.setAvatar(url) }
+        viewModelScope.launch {
+            val userId = user.value?.id ?: return@launch
+            userRepository.setAvatar(userId, url)
+        }
     }
 
     fun updateTopUpSettings(amount: Double, frequency: String) {
-        viewModelScope.launch { userRepository.updateTopUpSettings(amount, frequency) }
+        viewModelScope.launch {
+            val userId = user.value?.id ?: return@launch
+            userRepository.updateTopUpSettings(userId, amount, frequency)
+            _toastMessage.emit("设置已保存")
+        }
     }
 
     fun logout() {

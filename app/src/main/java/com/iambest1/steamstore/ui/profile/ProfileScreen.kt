@@ -71,16 +71,23 @@ fun ProfileScreen(
 ) {
     val user by viewModel.user.collectAsState()
     var showAvatarPicker by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(SteamDarkBlue)
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Spacer(modifier = Modifier.height(32.dp))
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        viewModel.toastMessage.collect { message ->
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize().background(SteamDarkBlue)) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Spacer(modifier = Modifier.height(32.dp))
 
         // Avatar
         Box(
@@ -245,6 +252,12 @@ fun ProfileScreen(
         }
     }
 
+    androidx.compose.material3.SnackbarHost(
+        hostState = snackbarHostState,
+        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)
+    )
+    }
+
     // Avatar picker bottom sheet
     if (showAvatarPicker) {
         ModalBottomSheet(
@@ -288,13 +301,16 @@ fun ProfileScreen(
 }
 
 private fun getNextTopUpText(lastTopUpTime: Long, frequency: String): String {
-    if (lastTopUpTime == 0L) return "首次登录即到账"
     val intervalMs = when (frequency) {
         "weekly" -> 7L * 24 * 60 * 60 * 1000
         "monthly" -> 30L * 24 * 60 * 60 * 1000
         else -> return "未知"
     }
-    val nextTime = lastTopUpTime + intervalMs
+    val nextTime = if (lastTopUpTime == 0L) {
+        System.currentTimeMillis() + intervalMs
+    } else {
+        lastTopUpTime + intervalMs
+    }
     val sdf = SimpleDateFormat("M月d日", Locale.CHINA)
     return sdf.format(Date(nextTime))
 }
