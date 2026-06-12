@@ -92,6 +92,7 @@ fun GameDetailScreen(
     val reviewSummary by viewModel.reviewSummary.collectAsState()
     val reviews by viewModel.reviews.collectAsState()
     val helpfulReviews by viewModel.helpfulReviews.collectAsState()
+    val userTags by viewModel.userTags.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     var showRefundDialog by remember { mutableStateOf(false) }
     var showWishlistRemoveDialog by remember { mutableStateOf(false) }
@@ -139,6 +140,7 @@ fun GameDetailScreen(
                     reviewSummary = reviewSummary,
                     helpfulReviews = helpfulReviews,
                     reviews = reviews,
+                    userTags = userTags,
                     modifier = Modifier.padding(paddingValues)
                 )
             }
@@ -194,6 +196,7 @@ private fun GameDetailContent(
     reviewSummary: ReviewSummary?,
     helpfulReviews: List<Review>,
     reviews: List<Review>,
+    userTags: List<String>,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -336,15 +339,21 @@ private fun GameDetailContent(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // 7. Genre tags
-            if (game.genres.isNotEmpty()) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    game.genres.take(5).forEach { genre ->
+            // 7. Tags (user tags > genres fallback)
+            val tags = userTags.ifEmpty { game.genres }
+            if (tags.isNotEmpty()) {
+                @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                androidx.compose.foundation.layout.FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    tags.take(15).forEach { tag ->
                         Box(
                             modifier = Modifier
                                 .background(SteamMediumBlue, RoundedCornerShape(12.dp))
                                 .padding(horizontal = 10.dp, vertical = 4.dp)
-                        ) { Text(genre, color = SteamLightBlue, fontSize = 12.sp) }
+                        ) { Text(tag, color = SteamLightBlue, fontSize = 12.sp) }
                     }
                 }
                 Spacer(modifier = Modifier.height(12.dp))

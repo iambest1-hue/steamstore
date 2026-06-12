@@ -80,9 +80,13 @@ class GameDetailViewModel @Inject constructor(
     private val _helpfulReviews = MutableStateFlow<List<Review>>(emptyList())
     val helpfulReviews: StateFlow<List<Review>> = _helpfulReviews
 
+    private val _userTags = MutableStateFlow<List<String>>(emptyList())
+    val userTags: StateFlow<List<String>> = _userTags
+
     init {
         loadGameDetail()
         loadReviews()
+        loadUserTags()
     }
 
     fun retry() {
@@ -164,6 +168,21 @@ class GameDetailViewModel @Inject constructor(
             try {
                 val response = apiService.getReviews(appId, filter = "all")
                 _helpfulReviews.value = response.reviews?.filter { !it.review.isNullOrBlank() } ?: emptyList()
+            } catch (_: Exception) { }
+        }
+    }
+
+    private fun loadUserTags() {
+        viewModelScope.launch {
+            try {
+                val response = apiService.getStorePage(appId)
+                val html = response.string()
+                val tags = Regex("""class="app_tag"[^>]*>\s*([^<]+)\s*</a>""")
+                    .findAll(html)
+                    .map { it.groupValues[1].trim() }
+                    .filter { it.isNotEmpty() && it != "+" }
+                    .toList()
+                _userTags.value = tags
             } catch (_: Exception) { }
         }
     }
