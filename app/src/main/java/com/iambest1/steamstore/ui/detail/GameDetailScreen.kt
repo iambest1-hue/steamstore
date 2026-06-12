@@ -262,9 +262,11 @@ private fun RefundBottomSheet(
 ) {
     var step by remember { mutableIntStateOf(0) }
     var selectedReason by remember { mutableStateOf("") }
+    var isRefunding by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.refundResult.collect { result ->
+            isRefunding = false
             when (result) {
                 is RefundResult.Success -> {
                     snackbarHostState.showSnackbar("退款已处理，¥%.2f 已退回您的钱包".format(result.amount))
@@ -287,13 +289,13 @@ private fun RefundBottomSheet(
     }
 
     ModalBottomSheet(
-        onDismissRequest = { if (!isProcessing) onDismiss() },
+        onDismissRequest = { if (!isRefunding) onDismiss() },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = SteamDarkNavy
     ) {
         Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
             when {
-                isProcessing -> {
+                isRefunding -> {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
@@ -339,7 +341,10 @@ private fun RefundBottomSheet(
                     Spacer(modifier = Modifier.height(20.dp))
 
                     Button(
-                        onClick = { onSubmit(selectedReason) },
+                        onClick = {
+                            isRefunding = true
+                            onSubmit(selectedReason)
+                        },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(4.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = SteamButtonBlue, contentColor = SteamTextPrimary)
