@@ -108,20 +108,25 @@ class StoreRepository @Inject constructor(
 
         _isLoadingMore.value = true
 
-        // 1. Current year monthly (only months up to now)
-        val monthlyData = GameIds.monthlyTopGames[currentYear]
+        // 1. Monthly: current year if data exists, otherwise most recent year with data
+        val monthlyYear = if (GameIds.monthlyTopGames.containsKey(currentYear)) currentYear
+            else GameIds.monthlyTopGames.keys.maxOrNull() ?: currentYear
+        val monthlyData = GameIds.monthlyTopGames[monthlyYear]
+        val maxMonth = if (monthlyYear == currentYear) currentMonth else 12
+
         if (monthlyData != null) {
-            for (month in 1..currentMonth) {
+            for (month in maxMonth downTo 1) {
                 val appIds = monthlyData[month] ?: continue
-                val title = "${currentYear}年${month}月热销"
+                val title = "${monthlyYear}年${month}月热销"
                 if (title in existingTitles) continue
                 loadSection(title, appIds)
             }
         }
 
-        // 2. Previous 10 years
-        for ((year, appIds) in GameIds.yearlyTopGames) {
-            if (year >= currentYear) continue
+        // 2. Previous 10 years based on system time (skip the monthly year)
+        val yearStart = monthlyYear - 1
+        for (year in yearStart downTo (yearStart - 9)) {
+            val appIds = GameIds.yearlyTopGames[year] ?: continue
             val title = "${year} 年度热销"
             if (title in existingTitles) continue
             loadSection(title, appIds)
