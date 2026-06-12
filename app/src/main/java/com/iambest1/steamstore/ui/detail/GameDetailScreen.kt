@@ -310,7 +310,7 @@ private fun GameDetailContent(
                 }
             }
 
-            if (!isOwned && !game.isFree && !isProcessing && !game.comingSoon) {
+            if (!isOwned && !isProcessing && !game.comingSoon) {
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedButton(
                     onClick = onToggleWishlist,
