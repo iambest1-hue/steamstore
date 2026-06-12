@@ -13,6 +13,7 @@ data class GameInfo(
     val screenshots: List<String>,
     val publishers: List<String>,
     val releaseDate: String,
+    val comingSoon: Boolean = false,
     // Extended detail fields
     val type: String = "",
     val detailedDescription: String = "",

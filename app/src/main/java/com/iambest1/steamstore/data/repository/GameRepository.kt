@@ -70,6 +70,7 @@ class GameRepository @Inject constructor(
             screenshots = data.screenshots?.map { it.pathFull } ?: emptyList(),
             publishers = data.publishers ?: emptyList(),
             releaseDate = data.releaseDate?.date ?: "",
+            comingSoon = data.releaseDate?.comingSoon ?: false,
             type = data.type ?: "",
             detailedDescription = data.aboutTheGame ?: data.detailedDescription,
             developers = data.developers ?: emptyList(),

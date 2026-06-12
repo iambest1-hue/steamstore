@@ -218,7 +218,7 @@ private fun GameDetailContent(
             PriceSection(game = game)
 
             // Editions / Packages
-            if (game.editions.isNotEmpty() && !isOwned) {
+            if (game.editions.isNotEmpty() && !isOwned && !game.comingSoon) {
                 Spacer(modifier = Modifier.height(12.dp))
                 game.editions.forEach { edition ->
                     EditionCard(
@@ -267,6 +267,16 @@ private fun GameDetailContent(
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = SteamTextSecondary)
                     ) { Text("申请退款") }
                 }
+                game.comingSoon -> {
+                    Button(
+                        onClick = onToggleWishlist, modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(4.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (isInWishlist) SteamMediumBlue else SteamButtonBlue,
+                            contentColor = SteamTextPrimary
+                        )
+                    ) { Text(if (isInWishlist) "♥ 已在心愿单中" else "♡ 添加至心愿单") }
+                }
                 game.isFree -> {
                     Button(
                         onClick = onAcquireFree, modifier = Modifier.fillMaxWidth(),
@@ -300,7 +310,7 @@ private fun GameDetailContent(
                 }
             }
 
-            if (!isOwned && !game.isFree && !isProcessing) {
+            if (!isOwned && !game.isFree && !isProcessing && !game.comingSoon) {
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedButton(
                     onClick = onToggleWishlist,
