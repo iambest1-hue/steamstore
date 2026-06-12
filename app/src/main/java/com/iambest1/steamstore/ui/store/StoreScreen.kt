@@ -57,6 +57,7 @@ import kotlinx.coroutines.delay
 fun StoreScreen(
     onGameClick: (Int) -> Unit,
     onSearchClick: () -> Unit = {},
+    onViewMore: (Int) -> Unit = {},
     viewModel: StoreViewModel = hiltViewModel()
 ) {
     val homeData by viewModel.homeData.collectAsState()
@@ -71,7 +72,8 @@ fun StoreScreen(
                 StoreContent(
                     data = homeData!!,
                     onGameClick = onGameClick,
-                    onSearchClick = onSearchClick
+                    onSearchClick = onSearchClick,
+                    onViewMore = onViewMore
                 )
             }
             isLoading -> LoadingScreen()
@@ -84,7 +86,8 @@ fun StoreScreen(
 private fun StoreContent(
     data: com.iambest1.steamstore.data.repository.StoreHomeData,
     onGameClick: (Int) -> Unit,
-    onSearchClick: () -> Unit
+    onSearchClick: () -> Unit,
+    onViewMore: (Int) -> Unit
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -116,9 +119,13 @@ private fun StoreContent(
         }
 
         // Category sections
-        data.sections.forEach { section ->
+        data.sections.forEachIndexed { index, section ->
             item {
-                CategorySection(section = section, onGameClick = onGameClick)
+                CategorySection(
+                    section = section,
+                    onGameClick = onGameClick,
+                    onViewMore = { onViewMore(index) }
+                )
             }
         }
     }
@@ -181,15 +188,23 @@ private fun BannerCarousel(
 @Composable
 private fun CategorySection(
     section: StoreSection,
-    onGameClick: (Int) -> Unit
+    onGameClick: (Int) -> Unit,
+    onViewMore: () -> Unit
 ) {
     Column(modifier = Modifier.padding(top = 16.dp)) {
-        Text(
-            text = section.title,
-            color = SteamTextPrimary,
-            fontSize = 18.sp,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(text = section.title, color = SteamTextPrimary, fontSize = 18.sp)
+            Text(
+                text = "查看更多 >",
+                color = SteamLightBlue,
+                fontSize = 13.sp,
+                modifier = Modifier.clickable(onClick = onViewMore)
+            )
+        }
 
         LazyRow(
             contentPadding = PaddingValues(horizontal = 12.dp),

@@ -39,6 +39,8 @@ class StoreRepository @Inject constructor(
 
     fun getCachedGame(appId: Int): GameInfo? = gameCache[appId]
 
+    fun getSection(index: Int): StoreSection? = _homeData.value?.sections?.getOrNull(index)
+
     private fun cacheGames(games: List<GameInfo>) {
         games.forEach { gameCache[it.appId] = it }
     }

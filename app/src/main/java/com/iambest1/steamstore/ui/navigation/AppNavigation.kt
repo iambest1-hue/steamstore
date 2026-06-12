@@ -40,10 +40,13 @@ import com.iambest1.steamstore.ui.cart.CartScreen
 import com.iambest1.steamstore.ui.cart.CheckoutScreen
 import com.iambest1.steamstore.ui.cart.PurchaseSuccessScreen
 import com.iambest1.steamstore.ui.detail.GameDetailScreen
+import com.iambest1.steamstore.data.repository.StoreRepository
 import com.iambest1.steamstore.ui.library.LibraryScreen
 import com.iambest1.steamstore.ui.login.LoginScreen
 import com.iambest1.steamstore.ui.profile.ProfileScreen
 import com.iambest1.steamstore.ui.search.SearchScreen
+import com.iambest1.steamstore.ui.store.CategoryGamesScreen
+import com.iambest1.steamstore.ui.store.CategoryViewModel
 import com.iambest1.steamstore.ui.store.StoreScreen
 import com.iambest1.steamstore.ui.wishlist.WishlistScreen
 import com.iambest1.steamstore.ui.theme.SteamButtonBlue
@@ -126,7 +129,8 @@ private fun MainContent() {
             composable(Screen.Store.route) {
                 StoreScreen(
                     onGameClick = { appId -> navController.navigate("detail/$appId") },
-                    onSearchClick = { navController.navigate("search") }
+                    onSearchClick = { navController.navigate("search") },
+                    onViewMore = { index -> navController.navigate("category/$index") }
                 )
             }
             composable(Screen.Library.route) {
@@ -147,6 +151,21 @@ private fun MainContent() {
                     onBack = { navController.popBackStack() },
                     onGameClick = { appId -> navController.navigate("detail/$appId") }
                 )
+            }
+            composable(
+                route = "category/{index}",
+                arguments = listOf(navArgument("index") { type = NavType.IntType })
+            ) {
+                val vm = hiltViewModel<CategoryViewModel>()
+                val section = vm.section
+                if (section != null) {
+                    CategoryGamesScreen(
+                        title = section.title,
+                        games = section.games,
+                        onBack = { navController.popBackStack() },
+                        onGameClick = { appId -> navController.navigate("detail/$appId") }
+                    )
+                }
             }
             composable(
                 route = "detail/{appId}",
