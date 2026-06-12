@@ -47,6 +47,12 @@ class LibraryRepository @Inject constructor(
                 pricePaid = price
             )
         )
+        transactionDao.insert(
+            TransactionEntity(
+                userId = userId, appId = appId, gameName = name,
+                type = "purchase", amount = price
+            )
+        )
         return PurchaseResult.Success
     }
 

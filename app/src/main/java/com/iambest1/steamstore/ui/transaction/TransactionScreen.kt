@@ -119,7 +119,12 @@ private fun TransactionItem(tx: TransactionEntity) {
             Text(dateStr, color = SteamTextMuted, fontSize = 11.sp)
         }
         Text(
-            text = if (isPurchase) "-¥%.2f".format(tx.amount) else "+¥%.2f".format(tx.amount),
+            text = when {
+                tx.amount == 0.0 && isPurchase -> "免费"
+                tx.amount == 0.0 -> "¥0.00"
+                isPurchase -> "-¥%.2f".format(tx.amount)
+                else -> "+¥%.2f".format(tx.amount)
+            },
             color = if (isPurchase) SteamTextPrimary else Color(0xFF66CC33),
             fontSize = 15.sp
         )
