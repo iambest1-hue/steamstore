@@ -345,8 +345,19 @@ private fun GameDetailContent(
                 Spacer(modifier = Modifier.height(12.dp))
                 DetailCard {
                     Text("游戏特性", color = SteamTextPrimary, fontSize = 14.sp)
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(game.categories.joinToString("、"), color = SteamTextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    game.categories.forEach { category ->
+                        val translated = translateCategory(category)
+                        val icon = categoryIcon(category)
+                        Row(
+                            modifier = Modifier.padding(vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(icon, fontSize = 14.sp)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(translated, color = SteamTextSecondary, fontSize = 13.sp)
+                        }
+                    }
                 }
             }
 
@@ -638,4 +649,64 @@ private fun stripHtmlBasic(html: String): String {
         .replace("&quot;", "\"")
         .replace(Regex("\n{3,}"), "\n\n")
         .trim()
+}
+
+private val categoryTranslations = mapOf(
+    "Single-player" to "单人",
+    "Multi-player" to "多人",
+    "Co-op" to "合作",
+    "Online Co-op" to "在线合作",
+    "Local Co-op" to "本地合作",
+    "Online PvP" to "在线PvP",
+    "Local PvP" to "本地PvP",
+    "Shared/Split Screen PvP" to "同屏/分屏PvP",
+    "Shared/Split Screen Co-op" to "同屏/分屏合作",
+    "Shared/Split Screen" to "同屏/分屏",
+    "Cross-Platform Multiplayer" to "跨平台多人",
+    "Steam Achievements" to "Steam 成就",
+    "Full controller support" to "完全支持控制器",
+    "Partial Controller Support" to "部分支持控制器",
+    "Steam Cloud" to "Steam 云存档",
+    "Steam Trading Cards" to "Steam 集换式卡牌",
+    "Steam Workshop" to "Steam 创意工坊",
+    "In-App Purchases" to "应用内购买",
+    "Remote Play on Phone" to "手机远程畅玩",
+    "Remote Play on Tablet" to "平板远程畅玩",
+    "Remote Play on TV" to "电视远程畅玩",
+    "Remote Play Together" to "远程同乐",
+    "Captions available" to "提供字幕",
+    "VR Support" to "VR 支持",
+    "VR Supported" to "支持 VR",
+    "VR Only" to "仅限 VR",
+    "Includes level editor" to "包含关卡编辑器",
+    "Commentary available" to "提供评论音轨",
+    "Stats" to "数据统计",
+    "Includes Source SDK" to "包含 Source SDK",
+    "MMO" to "大型多人在线",
+    "HDR available" to "支持 HDR",
+    "Family Sharing" to "家庭共享"
+)
+
+private fun translateCategory(category: String): String {
+    return categoryTranslations[category] ?: category
+}
+
+private fun categoryIcon(category: String): String = when {
+    category.contains("Single") -> "👤"
+    category.contains("Multi") || category.contains("PvP") || category.contains("MMO") -> "👥"
+    category.contains("Co-op") -> "🤝"
+    category.contains("Split") || category.contains("Shared") -> "📺"
+    category.contains("controller", true) -> "🎮"
+    category.contains("Remote Play") -> "📱"
+    category.contains("Achievement") -> "🏆"
+    category.contains("Cloud") -> "☁️"
+    category.contains("Trading") -> "🃏"
+    category.contains("Workshop") -> "🔧"
+    category.contains("VR") -> "🥽"
+    category.contains("Purchase") -> "💰"
+    category.contains("Caption") -> "💬"
+    category.contains("HDR") -> "🖥️"
+    category.contains("editor", true) -> "🛠️"
+    category.contains("Family") -> "👨‍👩‍👧‍👦"
+    else -> "✔️"
 }
