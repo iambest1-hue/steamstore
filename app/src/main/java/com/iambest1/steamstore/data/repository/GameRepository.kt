@@ -90,15 +90,33 @@ class GameRepository @Inject constructor(
             editions = data.packageGroups?.flatMap { group ->
                 group.subs?.map { sub ->
                     val finalCents = sub.priceInCentsWithDiscount ?: 0
-                    val discount = sub.percentSavings ?: 0
-                    val originalCents = if (discount > 0 && discount < 100) (finalCents * 100.0 / (100 - discount)).toInt() else finalCents
+                    val savingsText = sub.percentSavingsText?.trim() ?: ""
+                    val discount = if (savingsText.isNotEmpty()) {
+                        savingsText.replace(Regex("[^0-9]"), "").toIntOrNull() ?: 0
+                    } else {
+                        sub.percentSavings ?: 0
+                    }
+                    val rawOptionText = sub.optionText ?: ""
+                    val originalFromHtml = Regex("discount_original_price[^>]*>([^<]+)<")
+                        .find(rawOptionText)?.groupValues?.get(1)?.trim() ?: ""
+                    val originalCents = if (discount > 0 && discount < 100) {
+                        (finalCents * 100.0 / (100 - discount)).toInt()
+                    } else 0
+                    val originalFormatted = originalFromHtml.ifEmpty {
+                        if (originalCents > 0) "¥ %.2f".format(originalCents / 100.0) else ""
+                    }
+                    val cleanName = stripHtml(rawOptionText)
+                        .replace(Regex("¥[\\d,.]+"), "")
+                        .replace(Regex("￥[\\d,.]+"), "")
+                        .replace(Regex("\\s*-\\s*$"), "")
+                        .trim()
                     EditionInfo(
                         packageId = sub.packageId ?: 0,
-                        name = stripHtml(sub.optionText ?: ""),
+                        name = cleanName,
                         priceFormatted = if (finalCents > 0) "¥ %.2f".format(finalCents / 100.0) else "免费",
-                        originalPriceFormatted = if (discount > 0 && originalCents > 0) "¥ %.2f".format(originalCents / 100.0) else "",
+                        originalPriceFormatted = originalFormatted,
                         priceInCents = finalCents,
-                        discountText = stripHtml(sub.percentSavingsText ?: ""),
+                        discountText = savingsText,
                         discountPercent = discount
                     )
                 } ?: emptyList()

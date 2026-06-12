@@ -210,30 +210,25 @@ private fun GameDetailContent(
         }
 
         Column(modifier = Modifier.padding(16.dp)) {
+            // 1. Game name
             Text(text = game.name, color = SteamTextPrimary, fontSize = 22.sp)
             if (game.englishName.isNotEmpty()) {
                 Text(text = game.englishName, color = SteamTextMuted, fontSize = 14.sp)
             }
-            Spacer(modifier = Modifier.height(12.dp))
-            PriceSection(game = game)
 
-            // Editions / Packages
-            if (game.editions.isNotEmpty() && !isOwned && !game.comingSoon) {
-                Spacer(modifier = Modifier.height(12.dp))
-                game.editions.forEach { edition ->
-                    EditionCard(
-                        edition = edition,
-                        isInCart = isInCart,
-                        isProcessing = isProcessing,
-                        onAddToCart = { onAddEditionToCart(edition) }
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                }
+            // 2. Short description
+            if (game.shortDescription.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(text = game.shortDescription, color = SteamTextSecondary, fontSize = 14.sp, lineHeight = 20.sp)
             }
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Action buttons
+            // 3. Price
+            PriceSection(game = game)
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // 4. Action buttons
             when {
                 isProcessing -> {
                     Button(
@@ -310,6 +305,7 @@ private fun GameDetailContent(
                 }
             }
 
+            // 5. Wishlist button (for released, non-free or free, non-owned games)
             if (!isOwned && !isProcessing && !game.comingSoon) {
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedButton(
@@ -322,9 +318,25 @@ private fun GameDetailContent(
                 ) { Text(if (isInWishlist) "♥ 已在心愿单" else "♡ 添加至心愿单") }
             }
 
+            // 6. Editions / Packages
+            if (game.editions.isNotEmpty() && !isOwned && !game.comingSoon) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Text("购买选项", color = SteamTextPrimary, fontSize = 16.sp)
+                Spacer(modifier = Modifier.height(8.dp))
+                game.editions.forEach { edition ->
+                    EditionCard(
+                        edition = edition,
+                        isInCart = isInCart,
+                        isProcessing = isProcessing,
+                        onAddToCart = { onAddEditionToCart(edition) }
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                }
+            }
+
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Genre tags
+            // 7. Genre tags
             if (game.genres.isNotEmpty()) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     game.genres.take(5).forEach { genre ->
@@ -336,12 +348,6 @@ private fun GameDetailContent(
                     }
                 }
                 Spacer(modifier = Modifier.height(12.dp))
-            }
-
-            // Short description
-            if (game.shortDescription.isNotEmpty()) {
-                Text(text = game.shortDescription, color = SteamTextSecondary, fontSize = 14.sp, lineHeight = 20.sp)
-                Spacer(modifier = Modifier.height(16.dp))
             }
 
             // Reviews & Metacritic
