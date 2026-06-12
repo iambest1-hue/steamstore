@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.iambest1.steamstore.ui.theme.SteamDarkBlue
+import com.iambest1.steamstore.ui.theme.SteamButtonBlue
 import com.iambest1.steamstore.ui.theme.SteamLightBlue
 import com.iambest1.steamstore.ui.theme.SteamMediumBlue
 import com.iambest1.steamstore.ui.theme.SteamTextMuted
@@ -94,7 +95,7 @@ fun LoginScreen(
             onClick = { viewModel.login(userName) },
             enabled = userName.isNotBlank() && !isLoading,
             modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = SteamLightBlue),
+            colors = ButtonDefaults.buttonColors(containerColor = SteamButtonBlue),
             shape = RoundedCornerShape(4.dp)
         ) {
             Text(if (isLoading) "登录中..." else "登录 / 注册")
