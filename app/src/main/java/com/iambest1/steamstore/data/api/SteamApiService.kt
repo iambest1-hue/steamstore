@@ -52,4 +52,10 @@ interface SteamApiService {
         @retrofit2.http.Path("appId") appId: Int,
         @Query("l") language: String = "schinese"
     ): ResponseBody
+
+    @GET(".")
+    suspend fun getStoreHomePage(
+        @Query("cc") cc: String = "cn",
+        @Query("l") language: String = "schinese"
+    ): ResponseBody
 }

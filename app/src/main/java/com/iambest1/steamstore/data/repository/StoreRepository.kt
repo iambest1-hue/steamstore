@@ -54,7 +54,8 @@ class StoreRepository @Inject constructor(
         }
 
         try {
-            val freshData = fetchFreshData()
+            val freshData = fetchFromStorePage()
+                ?: fetchFromApis()
             if (freshData != null) {
                 cacheGames(freshData.bannerGames)
                 freshData.sections.forEach { cacheGames(it.games) }
@@ -77,7 +78,92 @@ class StoreRepository @Inject constructor(
         )
     }
 
-    private suspend fun fetchFreshData(): StoreHomeData? = coroutineScope {
+    private suspend fun fetchFromStorePage(): StoreHomeData? {
+        return try {
+            val response = apiService.getStoreHomePage()
+            val html = response.string()
+            parseStoreHtml(html)
+        } catch (_: Exception) { null }
+    }
+
+    private fun parseStoreHtml(html: String): StoreHomeData? {
+        val tabConfigs = listOf(
+            "tab_newreleases_content" to "新品与热门",
+            "tab_topsellers_content" to "热销商品",
+            "tab_upcoming_content" to "即将推出",
+            "tab_specials_content" to "特别优惠"
+        )
+
+        val sections = mutableListOf<StoreSection>()
+        val allGames = mutableListOf<GameInfo>()
+
+        for ((tabId, title) in tabConfigs) {
+            val games = parseTabSection(html, tabId)
+            if (games.isNotEmpty()) {
+                sections.add(StoreSection(title, games))
+                allGames.addAll(games)
+            }
+        }
+
+        if (sections.isEmpty()) return null
+
+        val bannerGames = allGames.take(5)
+        return StoreHomeData(bannerGames = bannerGames, sections = sections)
+    }
+
+    private fun parseTabSection(html: String, tabId: String): List<GameInfo> {
+        val sectionStart = html.indexOf("id=\"$tabId\"")
+        if (sectionStart == -1) return emptyList()
+        val sectionEnd = html.indexOf("</div>", html.indexOf("</div>", sectionStart + 500) + 1)
+        val sectionHtml = if (sectionEnd > sectionStart) html.substring(sectionStart, minOf(sectionEnd + 500, html.length)) else html.substring(sectionStart, minOf(sectionStart + 10000, html.length))
+
+        val itemPattern = Regex("""<a[^>]*href="[^"]*app/(\d+)[^"]*"[^>]*class="[^"]*tab_item[^"]*"[^>]*>""")
+        val namePattern = Regex("""tab_item_name[^>]*>([^<]+)<""")
+        val imgPattern = Regex("""<img[^>]*src="([^"]*capsule[^"]*)"[^>]*>""")
+        val discountPctPattern = Regex("""discount_pct[^>]*>([^<]+)<""")
+        val originalPricePattern = Regex("""discount_original_price[^>]*>([^<]+)<""")
+        val finalPricePattern = Regex("""discount_final_price[^>]*>([^<]+)<""")
+        val regularPricePattern = Regex("""<div class="discount_final_price">([^<]+)<""")
+
+        val items = itemPattern.findAll(sectionHtml).toList()
+        val games = mutableListOf<GameInfo>()
+
+        for (match in items.take(15)) {
+            val appId = match.groupValues[1].toIntOrNull() ?: continue
+            val itemStart = match.range.first
+            val itemEnd = minOf(itemStart + 1500, sectionHtml.length)
+            val itemHtml = sectionHtml.substring(itemStart, itemEnd)
+
+            val name = namePattern.find(itemHtml)?.groupValues?.get(1)?.trim() ?: continue
+            val img = imgPattern.find(itemHtml)?.groupValues?.get(1) ?: ""
+            val headerImage = img.replace("capsule_184x69", "header").replace("capsule_sm_120", "header")
+                .ifEmpty { "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/$appId/header.jpg" }
+
+            val discountPct = discountPctPattern.find(itemHtml)?.groupValues?.get(1)?.trim()?.replace(Regex("[^0-9]"), "")?.toIntOrNull() ?: 0
+            val originalPrice = originalPricePattern.find(itemHtml)?.groupValues?.get(1)?.trim() ?: ""
+            val finalPriceMatch = finalPricePattern.find(itemHtml)?.groupValues?.get(1)?.trim()
+            val regularPriceMatch = regularPricePattern.find(itemHtml)?.groupValues?.get(1)?.trim()
+            val finalPrice = finalPriceMatch ?: regularPriceMatch ?: ""
+            val isFree = finalPrice.contains("免费") || finalPrice.contains("Free")
+
+            games.add(GameInfo(
+                appId = appId,
+                name = name,
+                shortDescription = "",
+                headerImage = headerImage,
+                isFree = isFree,
+                originalPrice = originalPrice,
+                finalPrice = if (isFree) "免费开玩" else finalPrice.ifEmpty { "免费开玩" },
+                discountPercent = discountPct,
+                screenshots = emptyList(),
+                publishers = emptyList(),
+                releaseDate = ""
+            ))
+        }
+        return games
+    }
+
+    private suspend fun fetchFromApis(): StoreHomeData? = coroutineScope {
         val featuredDeferred = async {
             try { apiService.getFeatured() } catch (_: Exception) { null }
         }
@@ -102,11 +188,11 @@ class StoreRepository @Inject constructor(
 
         categories?.specials?.items?.mapNotNull { it.toGameInfo() }
             ?.takeIf { it.isNotEmpty() }
-            ?.let { sections.add(StoreSection("折扣特惠", it)) }
+            ?.let { sections.add(StoreSection("特别优惠", it)) }
 
         categories?.newReleases?.items?.mapNotNull { it.toGameInfo() }
             ?.takeIf { it.isNotEmpty() }
-            ?.let { sections.add(StoreSection("热门新品", it)) }
+            ?.let { sections.add(StoreSection("新品与热门", it)) }
 
         categories?.topSellers?.items?.mapNotNull { it.toGameInfo() }
             ?.takeIf { it.isNotEmpty() }
@@ -117,9 +203,7 @@ class StoreRepository @Inject constructor(
             ?.let { sections.add(StoreSection("即将推出", it)) }
 
         StoreHomeData(
-            bannerGames = bannerGames.ifEmpty {
-                sections.firstOrNull()?.games?.take(3) ?: emptyList()
-            },
+            bannerGames = bannerGames.ifEmpty { sections.firstOrNull()?.games?.take(3) ?: emptyList() },
             sections = sections
         )
     }
