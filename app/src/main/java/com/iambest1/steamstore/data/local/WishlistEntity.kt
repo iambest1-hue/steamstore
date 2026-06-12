@@ -11,5 +11,7 @@ data class WishlistEntity(
     val name: String,
     val headerImage: String,
     val price: String,
+    val originalPrice: String = "",
+    val discountPercent: Int = 0,
     val addedDate: Long = System.currentTimeMillis()
 )

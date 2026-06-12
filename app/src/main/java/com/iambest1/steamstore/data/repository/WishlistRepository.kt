@@ -14,8 +14,8 @@ class WishlistRepository @Inject constructor(
 
     fun isInWishlist(userId: Long, appId: Int): Flow<Boolean> = wishlistDao.isInWishlist(userId, appId)
 
-    suspend fun add(userId: Long, appId: Int, name: String, headerImage: String, price: String) {
-        wishlistDao.insert(WishlistEntity(userId = userId, appId = appId, name = name, headerImage = headerImage, price = price))
+    suspend fun add(userId: Long, appId: Int, name: String, headerImage: String, price: String, originalPrice: String, discountPercent: Int) {
+        wishlistDao.insert(WishlistEntity(userId = userId, appId = appId, name = name, headerImage = headerImage, price = price, originalPrice = originalPrice, discountPercent = discountPercent))
     }
 
     suspend fun remove(userId: Long, appId: Int) {

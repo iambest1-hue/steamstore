@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -43,6 +44,8 @@ import com.iambest1.steamstore.data.local.WishlistEntity
 import com.iambest1.steamstore.ui.theme.SteamButtonBlue
 import com.iambest1.steamstore.ui.theme.SteamCardBackground
 import com.iambest1.steamstore.ui.theme.SteamDarkBlue
+import com.iambest1.steamstore.ui.theme.SteamDiscountGreen
+import com.iambest1.steamstore.ui.theme.SteamDiscountText
 import com.iambest1.steamstore.ui.theme.SteamTextMuted
 import com.iambest1.steamstore.ui.theme.SteamTextPrimary
 
@@ -129,7 +132,23 @@ private fun WishlistItem(
         Column(modifier = Modifier.weight(1f)) {
             Text(item.name, color = SteamTextPrimary, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(modifier = Modifier.height(4.dp))
-            Text(item.price, color = SteamTextMuted, fontSize = 12.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (item.discountPercent > 0) {
+                    Box(
+                        modifier = Modifier
+                            .background(SteamDiscountGreen, RoundedCornerShape(2.dp))
+                            .padding(horizontal = 4.dp, vertical = 1.dp)
+                    ) {
+                        Text("-${item.discountPercent}%", color = SteamDiscountText, fontSize = 11.sp)
+                    }
+                    Spacer(modifier = Modifier.width(4.dp))
+                    if (item.originalPrice.isNotEmpty()) {
+                        Text(item.originalPrice, color = SteamTextMuted, fontSize = 11.sp, textDecoration = TextDecoration.LineThrough)
+                        Spacer(modifier = Modifier.width(4.dp))
+                    }
+                }
+                Text(item.price, color = SteamTextPrimary, fontSize = 12.sp)
+            }
         }
         IconButton(onClick = onRemove) {
             Icon(Icons.Filled.Close, contentDescription = "移除", tint = SteamTextMuted, modifier = Modifier.size(18.dp))

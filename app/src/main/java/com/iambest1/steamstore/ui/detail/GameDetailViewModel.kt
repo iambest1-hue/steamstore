@@ -105,7 +105,7 @@ class GameDetailViewModel @Inject constructor(
                 wishlistRepository.remove(userId, appId)
                 _message.emit("已从心愿单移除")
             } else {
-                wishlistRepository.add(userId, game.appId, game.name, game.headerImage, game.finalPrice)
+                wishlistRepository.add(userId, game.appId, game.name, game.headerImage, game.finalPrice, game.originalPrice, game.discountPercent)
                 _message.emit("${game.name} 已添加至心愿单")
             }
         }
