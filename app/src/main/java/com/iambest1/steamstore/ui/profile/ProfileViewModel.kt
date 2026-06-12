@@ -19,15 +19,19 @@ class ProfileViewModel @Inject constructor(
     val user: StateFlow<UserEntity?> = userRepository.currentUser
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    fun topUp(amount: Double) {
-        viewModelScope.launch {
-            userRepository.topUp(amount)
-        }
+    init {
+        viewModelScope.launch { userRepository.checkAndApplyTopUp() }
+    }
+
+    fun setAvatar(url: String) {
+        viewModelScope.launch { userRepository.setAvatar(url) }
+    }
+
+    fun updateTopUpSettings(amount: Double, frequency: String) {
+        viewModelScope.launch { userRepository.updateTopUpSettings(amount, frequency) }
     }
 
     fun logout() {
-        viewModelScope.launch {
-            userRepository.logout()
-        }
+        viewModelScope.launch { userRepository.logout() }
     }
 }

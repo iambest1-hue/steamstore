@@ -1,69 +1,117 @@
 package com.iambest1.steamstore.ui.profile
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import coil3.compose.AsyncImage
 import com.iambest1.steamstore.ui.theme.SteamDarkBlue
 import com.iambest1.steamstore.ui.theme.SteamLightBlue
 import com.iambest1.steamstore.ui.theme.SteamMediumBlue
 import com.iambest1.steamstore.ui.theme.SteamTextMuted
 import com.iambest1.steamstore.ui.theme.SteamTextPrimary
 import com.iambest1.steamstore.ui.theme.SteamTextSecondary
+import com.iambest1.steamstore.util.SteamAvatars
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(
     viewModel: ProfileViewModel = hiltViewModel()
 ) {
     val user by viewModel.user.collectAsState()
+    var showAvatarPicker by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(SteamDarkBlue)
+            .verticalScroll(rememberScrollState())
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Spacer(modifier = Modifier.height(32.dp))
 
         // Avatar
-        Icon(
-            imageVector = Icons.Filled.Person,
-            contentDescription = null,
+        Box(
             modifier = Modifier
                 .size(80.dp)
                 .clip(CircleShape)
                 .background(SteamMediumBlue)
-                .padding(16.dp),
-            tint = SteamLightBlue
-        )
+                .clickable { showAvatarPicker = true },
+            contentAlignment = Alignment.Center
+        ) {
+            if (user?.avatarUrl.isNullOrEmpty()) {
+                Icon(
+                    imageVector = Icons.Filled.Person,
+                    contentDescription = null,
+                    modifier = Modifier.size(48.dp),
+                    tint = SteamLightBlue
+                )
+            } else {
+                AsyncImage(
+                    model = user?.avatarUrl,
+                    contentDescription = "头像",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(8.dp))
+        Text("点击更换头像", color = SteamTextMuted, fontSize = 12.sp)
+
+        Spacer(modifier = Modifier.height(12.dp))
 
         // Username
         Text(
@@ -72,7 +120,7 @@ fun ProfileScreen(
             color = SteamTextPrimary
         )
 
-        Spacer(modifier = Modifier.height(32.dp))
+        Spacer(modifier = Modifier.height(24.dp))
 
         // Balance card
         Column(
@@ -82,46 +130,103 @@ fun ProfileScreen(
                 .background(SteamMediumBlue)
                 .padding(20.dp)
         ) {
-            Text(
-                text = "钱包余额",
-                color = SteamTextMuted,
-                fontSize = 14.sp
-            )
+            Text("钱包余额", color = SteamTextMuted, fontSize = 14.sp)
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = "¥ %.2f".format(user?.balance ?: 0.0),
                 color = SteamTextPrimary,
                 fontSize = 28.sp
             )
+            Spacer(modifier = Modifier.height(8.dp))
+            val nextTopUp = getNextTopUpText(user?.lastTopUpTime ?: 0, user?.autoTopUpFrequency ?: "weekly")
+            Text(
+                text = "下次到账：$nextTopUp（¥%.0f）".format(user?.autoTopUpAmount ?: 0.0),
+                color = SteamTextSecondary,
+                fontSize = 12.sp
+            )
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // Top-up settings
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .background(SteamMediumBlue)
+                .padding(20.dp)
+        ) {
+            Text("自动到账设置", color = SteamTextPrimary, fontSize = 16.sp)
             Spacer(modifier = Modifier.height(16.dp))
+
+            // Amount
+            var amountText by remember(user?.autoTopUpAmount) {
+                mutableStateOf(user?.autoTopUpAmount?.toInt()?.toString() ?: "200")
+            }
+            OutlinedTextField(
+                value = amountText,
+                onValueChange = { amountText = it.filter { c -> c.isDigit() } },
+                label = { Text("每次到账金额（¥）") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(4.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = SteamLightBlue,
+                    unfocusedBorderColor = SteamTextMuted,
+                    focusedLabelColor = SteamLightBlue,
+                    unfocusedLabelColor = SteamTextMuted,
+                    cursorColor = SteamLightBlue,
+                    focusedTextColor = SteamTextPrimary,
+                    unfocusedTextColor = SteamTextPrimary
+                )
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Frequency
+            var selectedFrequency by remember(user?.autoTopUpFrequency) {
+                mutableStateOf(user?.autoTopUpFrequency ?: "weekly")
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    onClick = { viewModel.topUp(50.0) },
-                    colors = ButtonDefaults.buttonColors(containerColor = SteamLightBlue),
-                    shape = RoundedCornerShape(4.dp)
-                ) {
-                    Text("+¥50")
-                }
-                Button(
-                    onClick = { viewModel.topUp(200.0) },
-                    colors = ButtonDefaults.buttonColors(containerColor = SteamLightBlue),
-                    shape = RoundedCornerShape(4.dp)
-                ) {
-                    Text("+¥200")
-                }
-                Button(
-                    onClick = { viewModel.topUp(500.0) },
-                    colors = ButtonDefaults.buttonColors(containerColor = SteamLightBlue),
-                    shape = RoundedCornerShape(4.dp)
-                ) {
-                    Text("+¥500")
-                }
+                FilterChip(
+                    selected = selectedFrequency == "weekly",
+                    onClick = { selectedFrequency = "weekly" },
+                    label = { Text("每周") },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = SteamLightBlue,
+                        selectedLabelColor = SteamDarkBlue
+                    )
+                )
+                FilterChip(
+                    selected = selectedFrequency == "monthly",
+                    onClick = { selectedFrequency = "monthly" },
+                    label = { Text("每月") },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = SteamLightBlue,
+                        selectedLabelColor = SteamDarkBlue
+                    )
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Button(
+                onClick = {
+                    val amount = amountText.toDoubleOrNull() ?: return@Button
+                    if (amount > 0) {
+                        viewModel.updateTopUpSettings(amount, selectedFrequency)
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = SteamLightBlue),
+                shape = RoundedCornerShape(4.dp)
+            ) {
+                Text("保存设置")
             }
         }
 
-        Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.height(32.dp))
 
-        // Info
         Text(
             text = "V0.2 · 模拟演示 · 非真实Steam账号",
             color = SteamTextMuted,
@@ -130,7 +235,6 @@ fun ProfileScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Logout
         OutlinedButton(
             onClick = { viewModel.logout() },
             modifier = Modifier.fillMaxWidth(),
@@ -140,4 +244,57 @@ fun ProfileScreen(
             Text("退出登录")
         }
     }
+
+    // Avatar picker bottom sheet
+    if (showAvatarPicker) {
+        ModalBottomSheet(
+            onDismissRequest = { showAvatarPicker = false },
+            sheetState = rememberModalBottomSheetState(),
+            containerColor = SteamMediumBlue
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text("选择头像", color = SteamTextPrimary, fontSize = 18.sp)
+                Spacer(modifier = Modifier.height(16.dp))
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(4),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.height(300.dp)
+                ) {
+                    items(SteamAvatars.avatarList) { url ->
+                        AsyncImage(
+                            model = url,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .aspectRatio(1f)
+                                .clip(CircleShape)
+                                .border(
+                                    width = if (url == user?.avatarUrl) 2.dp else 0.dp,
+                                    color = if (url == user?.avatarUrl) SteamLightBlue else SteamMediumBlue,
+                                    shape = CircleShape
+                                )
+                                .clickable {
+                                    viewModel.setAvatar(url)
+                                    showAvatarPicker = false
+                                }
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(32.dp))
+            }
+        }
+    }
+}
+
+private fun getNextTopUpText(lastTopUpTime: Long, frequency: String): String {
+    if (lastTopUpTime == 0L) return "首次登录即到账"
+    val intervalMs = when (frequency) {
+        "weekly" -> 7L * 24 * 60 * 60 * 1000
+        "monthly" -> 30L * 24 * 60 * 60 * 1000
+        else -> return "未知"
+    }
+    val nextTime = lastTopUpTime + intervalMs
+    val sdf = SimpleDateFormat("M月d日", Locale.CHINA)
+    return sdf.format(Date(nextTime))
 }

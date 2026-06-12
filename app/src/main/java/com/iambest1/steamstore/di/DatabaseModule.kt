@@ -22,7 +22,7 @@ object DatabaseModule {
             context,
             AppDatabase::class.java,
             "steam_store.db"
-        ).build()
+        ).fallbackToDestructiveMigration().build()
     }
 
     @Provides

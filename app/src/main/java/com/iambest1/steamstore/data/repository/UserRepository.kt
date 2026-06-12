@@ -28,6 +28,7 @@ class UserRepository @Inject constructor(
         val existing = userDao.getUserByName(userName)
         val userId = existing?.id ?: userDao.insert(UserEntity(userName = userName))
         sessionManager.setCurrentUser(userId)
+        checkAndApplyTopUp(userId)
         return Result.success(userId)
     }
 
@@ -35,9 +36,31 @@ class UserRepository @Inject constructor(
         sessionManager.clear()
     }
 
-    suspend fun topUp(amount: Double) {
+    suspend fun setAvatar(url: String) {
         val userId = sessionManager.currentUserId.firstOrNull() ?: return
-        val user = userDao.getUserByIdOnce(userId) ?: return
-        userDao.updateBalance(userId, user.balance + amount)
+        userDao.updateAvatar(userId, url)
+    }
+
+    suspend fun updateTopUpSettings(amount: Double, frequency: String) {
+        val userId = sessionManager.currentUserId.firstOrNull() ?: return
+        userDao.updateTopUpSettings(userId, amount, frequency)
+    }
+
+    suspend fun checkAndApplyTopUp(userId: Long? = null) {
+        val id = userId ?: sessionManager.currentUserId.firstOrNull() ?: return
+        val user = userDao.getUserByIdOnce(id) ?: return
+        if (user.autoTopUpAmount <= 0) return
+
+        val now = System.currentTimeMillis()
+        val intervalMs = when (user.autoTopUpFrequency) {
+            "weekly" -> 7L * 24 * 60 * 60 * 1000
+            "monthly" -> 30L * 24 * 60 * 60 * 1000
+            else -> return
+        }
+
+        if (user.lastTopUpTime == 0L || now - user.lastTopUpTime >= intervalMs) {
+            userDao.updateBalance(id, user.balance + user.autoTopUpAmount)
+            userDao.updateLastTopUpTime(id, now)
+        }
     }
 }
