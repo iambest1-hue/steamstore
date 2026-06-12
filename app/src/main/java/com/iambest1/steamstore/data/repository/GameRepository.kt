@@ -1,0 +1,74 @@
+package com.iambest1.steamstore.data.repository
+
+import com.iambest1.steamstore.data.api.SteamApiService
+import com.iambest1.steamstore.data.api.model.AppDetailData
+import com.iambest1.steamstore.data.api.model.GameInfo
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class GameRepository @Inject constructor(
+    private val apiService: SteamApiService
+) {
+    suspend fun fetchGames(appIds: List<Int>): List<GameInfo> = coroutineScope {
+        val results = mutableListOf<GameInfo>()
+        val batches = appIds.chunked(3)
+
+        for (batch in batches) {
+            val batchResults = batch.map { appId ->
+                async { fetchSingle(appId) }
+            }.awaitAll().filterNotNull()
+            results.addAll(batchResults)
+            if (batch != batches.last()) {
+                delay(500)
+            }
+        }
+        results
+    }
+
+    suspend fun fetchGameDetail(appId: Int): GameInfo? {
+        return fetchSingle(appId)
+    }
+
+    private suspend fun fetchSingle(appId: Int, retries: Int = 2): GameInfo? {
+        repeat(retries) { attempt ->
+            try {
+                val response = apiService.getAppDetail(appId)
+                val wrapper = response[appId.toString()]
+                if (wrapper?.success == true && wrapper.data != null) {
+                    return mapToGameInfo(wrapper.data)
+                }
+            } catch (e: Exception) {
+                if (attempt < retries - 1) {
+                    delay(1000L * (attempt + 1))
+                }
+            }
+        }
+        return null
+    }
+
+    private fun mapToGameInfo(data: AppDetailData): GameInfo {
+        val price = data.priceOverview
+        return GameInfo(
+            appId = data.steamAppId,
+            name = data.name,
+            shortDescription = data.shortDescription,
+            headerImage = data.headerImage,
+            isFree = data.isFree,
+            originalPrice = if (data.isFree) "" else (price?.initialFormatted ?: ""),
+            finalPrice = when {
+                data.isFree -> "免费开玩"
+                price != null -> price.finalFormatted.ifEmpty { "免费开玩" }
+                else -> ""
+            },
+            discountPercent = price?.discountPercent ?: 0,
+            screenshots = data.screenshots?.map { it.pathFull } ?: emptyList(),
+            publishers = data.publishers ?: emptyList(),
+            releaseDate = data.releaseDate?.date ?: ""
+        )
+    }
+}
