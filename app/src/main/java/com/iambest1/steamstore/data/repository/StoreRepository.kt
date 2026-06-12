@@ -99,6 +99,22 @@ class StoreRepository @Inject constructor(
         val currentData = _homeData.value ?: return
         val existingTitles = currentData.sections.map { it.title }.toSet()
 
+        // 1. Current year monthly
+        for ((monthTitle, appIds) in GameIds.monthlyTopGames2025) {
+            if (monthTitle in existingTitles) continue
+            try {
+                val games = gameRepository.fetchGames(appIds)
+                if (games.isNotEmpty()) {
+                    val updated = _homeData.value ?: continue
+                    val newSections = updated.sections + StoreSection(monthTitle, games)
+                    _homeData.value = updated.copy(sections = newSections)
+                    cacheGames(games)
+                }
+                delay(1500)
+            } catch (_: Exception) { }
+        }
+
+        // 2. Previous years
         for ((year, appIds) in GameIds.yearlyTopGames) {
             val title = "${year} 年度热销"
             if (title in existingTitles) continue
@@ -107,9 +123,8 @@ class StoreRepository @Inject constructor(
                 if (games.isNotEmpty()) {
                     val updated = _homeData.value ?: continue
                     val newSections = updated.sections + StoreSection(title, games)
-                    val newData = updated.copy(sections = newSections)
+                    _homeData.value = updated.copy(sections = newSections)
                     cacheGames(games)
-                    _homeData.value = newData
                 }
                 delay(1500)
             } catch (_: Exception) { }
