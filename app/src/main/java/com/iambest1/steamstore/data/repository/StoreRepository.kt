@@ -35,18 +35,29 @@ class StoreRepository @Inject constructor(
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error
 
+    private val gameCache = mutableMapOf<Int, GameInfo>()
+
+    fun getCachedGame(appId: Int): GameInfo? = gameCache[appId]
+
+    private fun cacheGames(games: List<GameInfo>) {
+        games.forEach { gameCache[it.appId] = it }
+    }
+
     suspend fun loadStore() {
         _isLoading.value = true
         _error.value = null
 
         val hardcodedGames = gameRepository.fetchGames(GameIds.allGameIds)
         if (hardcodedGames.isNotEmpty()) {
+            cacheGames(hardcodedGames)
             _homeData.value = buildFromHardcoded(hardcodedGames)
         }
 
         try {
             val freshData = fetchFreshData()
             if (freshData != null) {
+                cacheGames(freshData.bannerGames)
+                freshData.sections.forEach { cacheGames(it.games) }
                 _homeData.value = freshData
             }
         } catch (_: Exception) {

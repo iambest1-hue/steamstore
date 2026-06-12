@@ -8,6 +8,7 @@ import com.iambest1.steamstore.data.repository.CartRepository
 import com.iambest1.steamstore.data.repository.GameRepository
 import com.iambest1.steamstore.data.repository.LibraryRepository
 import com.iambest1.steamstore.data.repository.RefundResult
+import com.iambest1.steamstore.data.repository.StoreRepository
 import com.iambest1.steamstore.data.repository.UserRepository
 import com.iambest1.steamstore.data.repository.WishlistRepository
 import com.iambest1.steamstore.ui.components.UiState
@@ -33,7 +34,8 @@ class GameDetailViewModel @Inject constructor(
     private val libraryRepository: LibraryRepository,
     private val cartRepository: CartRepository,
     private val userRepository: UserRepository,
-    private val wishlistRepository: WishlistRepository
+    private val wishlistRepository: WishlistRepository,
+    private val storeRepository: StoreRepository
 ) : ViewModel() {
 
     private val appId: Int = savedStateHandle["appId"] ?: 0
@@ -134,16 +136,23 @@ class GameDetailViewModel @Inject constructor(
 
     private fun loadGameDetail() {
         viewModelScope.launch {
-            _uiState.value = UiState.Loading
+            val cached = storeRepository.getCachedGame(appId)
+            if (cached != null) {
+                _uiState.value = UiState.Success(cached)
+            } else {
+                _uiState.value = UiState.Loading
+            }
             try {
                 val game = gameRepository.fetchGameDetail(appId)
                 if (game != null) {
                     _uiState.value = UiState.Success(game)
-                } else {
+                } else if (cached == null) {
                     _uiState.value = UiState.Error("无法加载游戏详情")
                 }
             } catch (e: Exception) {
-                _uiState.value = UiState.Error(e.message ?: "未知错误")
+                if (cached == null) {
+                    _uiState.value = UiState.Error(e.message ?: "未知错误")
+                }
             }
         }
     }
