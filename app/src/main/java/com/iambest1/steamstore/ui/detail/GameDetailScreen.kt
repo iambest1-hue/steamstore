@@ -410,28 +410,28 @@ private fun GameDetailContent(
             // Detailed description
             if (game.detailedDescription.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(12.dp))
-                CollapsibleSection("关于这款游戏") {
-                    ExpandableText(
-                        text = stripHtmlBasic(game.detailedDescription),
-                        collapsedMaxLines = 8
-                    )
-                }
+                Text("关于这款游戏", color = SteamTextPrimary, fontSize = 16.sp)
+                Spacer(modifier = Modifier.height(8.dp))
+                ExpandableText(
+                    text = stripHtmlBasic(game.detailedDescription),
+                    collapsedMaxLines = 6
+                )
             }
 
             // System requirements
             if (game.pcRequirementsMin.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(16.dp))
-                CollapsibleSection("系统需求") {
-                    DetailCard {
-                        Text("最低配置", color = SteamTextPrimary, fontSize = 13.sp)
+                Text("系统需求", color = SteamTextPrimary, fontSize = 16.sp)
+                Spacer(modifier = Modifier.height(8.dp))
+                DetailCard {
+                    Text("最低配置", color = SteamTextPrimary, fontSize = 13.sp)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    ExpandableText(text = game.pcRequirementsMin, color = SteamTextMuted, fontSize = 12.sp, collapsedMaxLines = 4)
+                    if (game.pcRequirementsRec.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text("推荐配置", color = SteamTextPrimary, fontSize = 13.sp)
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text(game.pcRequirementsMin, color = SteamTextMuted, fontSize = 12.sp, lineHeight = 17.sp)
-                        if (game.pcRequirementsRec.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Text("推荐配置", color = SteamTextPrimary, fontSize = 13.sp)
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(game.pcRequirementsRec, color = SteamTextMuted, fontSize = 12.sp, lineHeight = 17.sp)
-                        }
+                        ExpandableText(text = game.pcRequirementsRec, color = SteamTextMuted, fontSize = 12.sp, collapsedMaxLines = 4)
                     }
                 }
             }
