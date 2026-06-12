@@ -227,7 +227,7 @@ fun ProfileScreen(
                         viewModel.updateTopUpSettings(amount, selectedFrequency)
                     }
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = SteamButtonBlue, contentColor = SteamDarkNavy),
+                colors = ButtonDefaults.buttonColors(containerColor = SteamButtonBlue, contentColor = SteamTextPrimary),
                 shape = RoundedCornerShape(4.dp)
             ) {
                 Text("保存设置")

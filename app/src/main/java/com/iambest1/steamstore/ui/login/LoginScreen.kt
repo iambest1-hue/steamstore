@@ -96,7 +96,7 @@ fun LoginScreen(
             onClick = { viewModel.login(userName) },
             enabled = userName.isNotBlank() && !isLoading,
             modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = SteamButtonBlue, contentColor = SteamDarkNavy),
+            colors = ButtonDefaults.buttonColors(containerColor = SteamButtonBlue, contentColor = SteamTextPrimary),
             shape = RoundedCornerShape(4.dp)
         ) {
             Text(if (isLoading) "登录中..." else "登录 / 注册")
