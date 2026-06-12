@@ -210,7 +210,7 @@ private fun CategorySection(
             contentPadding = PaddingValues(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            items(section.games, key = { it.appId }) { game ->
+            items(section.games.distinctBy { it.appId }) { game ->
                 CategoryGameCard(game = game, onClick = { onGameClick(game.appId) })
             }
         }

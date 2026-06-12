@@ -73,7 +73,7 @@ fun CategoryGamesScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp)
         ) {
-            items(games, key = { it.appId }) { game ->
+            items(games) { game ->
                 Column(
                     modifier = Modifier
                         .clip(RoundedCornerShape(4.dp))

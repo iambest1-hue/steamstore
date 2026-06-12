@@ -12,5 +12,7 @@ class CategoryViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     storeRepository: StoreRepository
 ) : ViewModel() {
-    val section: StoreSection? = storeRepository.getSection(savedStateHandle["index"] ?: 0)
+    val section: StoreSection? = storeRepository.getSection(savedStateHandle["index"] ?: 0)?.let {
+        it.copy(games = it.games.distinctBy { g -> g.appId })
+    }
 }
