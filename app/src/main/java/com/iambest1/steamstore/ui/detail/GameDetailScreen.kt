@@ -928,40 +928,48 @@ private fun EditionCard(
     isProcessing: Boolean,
     onAddToCart: () -> Unit
 ) {
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(4.dp))
             .background(SteamCardBackground)
-            .padding(10.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(12.dp)
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(edition.name, color = SteamTextPrimary, fontSize = 13.sp, maxLines = 2,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Text(edition.name, color = SteamTextPrimary, fontSize = 14.sp)
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
             if (edition.discountPercent > 0) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .background(SteamDiscountGreen, RoundedCornerShape(2.dp))
-                            .padding(horizontal = 4.dp, vertical = 1.dp)
-                    ) { Text(edition.discountText, color = SteamDiscountText, fontSize = 11.sp) }
+                Box(
+                    modifier = Modifier
+                        .background(SteamDiscountGreen, RoundedCornerShape(2.dp))
+                        .padding(horizontal = 6.dp, vertical = 3.dp)
+                ) { Text("-${edition.discountPercent}%", color = SteamDiscountText, fontSize = 14.sp) }
+                Spacer(modifier = Modifier.width(8.dp))
+                if (edition.originalPriceFormatted.isNotEmpty()) {
+                    Text(
+                        edition.originalPriceFormatted,
+                        color = SteamTextMuted, fontSize = 13.sp,
+                        textDecoration = TextDecoration.LineThrough
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
                 }
             }
+            Text(edition.priceFormatted, color = SteamTextPrimary, fontSize = 16.sp)
         }
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(edition.priceFormatted, color = SteamTextPrimary, fontSize = 14.sp)
-        Spacer(modifier = Modifier.width(8.dp))
+
+        Spacer(modifier = Modifier.height(10.dp))
+
         Button(
             onClick = onAddToCart,
             enabled = !isInCart && !isProcessing,
+            modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(4.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = SteamButtonBlue, contentColor = SteamTextPrimary,
                 disabledContainerColor = SteamMediumBlue, disabledContentColor = SteamTextMuted
-            ),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-            modifier = Modifier.height(32.dp)
-        ) { Text(if (isInCart) "已加入" else "加入购物车", fontSize = 11.sp) }
+            )
+        ) { Text(if (isInCart) "已在购物车中" else "添加至购物车") }
     }
 }

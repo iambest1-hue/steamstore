@@ -89,14 +89,17 @@ class GameRepository @Inject constructor(
             requiredAge = data.requiredAge ?: 0,
             editions = data.packageGroups?.flatMap { group ->
                 group.subs?.map { sub ->
+                    val finalCents = sub.priceInCentsWithDiscount ?: 0
+                    val discount = sub.percentSavings ?: 0
+                    val originalCents = if (discount > 0 && discount < 100) (finalCents * 100.0 / (100 - discount)).toInt() else finalCents
                     EditionInfo(
                         packageId = sub.packageId ?: 0,
                         name = stripHtml(sub.optionText ?: ""),
-                        priceFormatted = if ((sub.priceInCentsWithDiscount ?: 0) > 0)
-                            "¥ %.2f".format((sub.priceInCentsWithDiscount ?: 0) / 100.0) else "免费",
-                        priceInCents = sub.priceInCentsWithDiscount ?: 0,
+                        priceFormatted = if (finalCents > 0) "¥ %.2f".format(finalCents / 100.0) else "免费",
+                        originalPriceFormatted = if (discount > 0 && originalCents > 0) "¥ %.2f".format(originalCents / 100.0) else "",
+                        priceInCents = finalCents,
                         discountText = stripHtml(sub.percentSavingsText ?: ""),
-                        discountPercent = sub.percentSavings ?: 0
+                        discountPercent = discount
                     )
                 } ?: emptyList()
             } ?: emptyList(),

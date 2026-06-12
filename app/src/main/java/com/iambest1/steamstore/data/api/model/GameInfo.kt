@@ -39,6 +39,7 @@ data class EditionInfo(
     val packageId: Int,
     val name: String,
     val priceFormatted: String,
+    val originalPriceFormatted: String,
     val priceInCents: Int,
     val discountText: String,
     val discountPercent: Int
