@@ -262,11 +262,9 @@ private fun RefundBottomSheet(
 ) {
     var step by remember { mutableIntStateOf(0) }
     var selectedReason by remember { mutableStateOf("") }
-    var isRefunding by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.refundResult.collect { result ->
-            isRefunding = false
             when (result) {
                 is RefundResult.Success -> {
                     snackbarHostState.showSnackbar("退款已处理，¥%.2f 已退回您的钱包".format(result.amount))
@@ -289,13 +287,13 @@ private fun RefundBottomSheet(
     }
 
     ModalBottomSheet(
-        onDismissRequest = { if (!isRefunding) onDismiss() },
+        onDismissRequest = { if (step != 2) onDismiss() },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = SteamDarkNavy
     ) {
         Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-            when {
-                isRefunding -> {
+            when (step) {
+                2 -> {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
@@ -307,7 +305,7 @@ private fun RefundBottomSheet(
                         Text("正在处理退款申请...", color = SteamTextPrimary, fontSize = 16.sp)
                     }
                 }
-                step == 0 -> {
+                0 -> {
                     Text("选择退款原因", color = SteamTextPrimary, fontSize = 18.sp)
                     Spacer(modifier = Modifier.height(16.dp))
                     refundReasons.forEach { reason ->
@@ -319,7 +317,7 @@ private fun RefundBottomSheet(
                         ) { Text(reason) }
                     }
                 }
-                step == 1 -> {
+                1 -> {
                     Text("确认退款", color = SteamTextPrimary, fontSize = 18.sp)
                     Spacer(modifier = Modifier.height(16.dp))
 
@@ -342,7 +340,7 @@ private fun RefundBottomSheet(
 
                     Button(
                         onClick = {
-                            isRefunding = true
+                            step = 2
                             onSubmit(selectedReason)
                         },
                         modifier = Modifier.fillMaxWidth(),
