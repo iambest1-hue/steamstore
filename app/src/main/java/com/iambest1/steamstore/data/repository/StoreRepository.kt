@@ -11,6 +11,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
@@ -89,6 +90,32 @@ class StoreRepository @Inject constructor(
             }
         }
         _isLoading.value = false
+
+        // 4. Load yearly top games in background
+        loadYearlyGames()
+    }
+
+    private suspend fun loadYearlyGames() {
+        val currentData = _homeData.value ?: return
+        val existingTitles = currentData.sections.map { it.title }.toSet()
+
+        for ((year, appIds) in GameIds.yearlyTopGames) {
+            val title = "${year} 年度热销"
+            if (title in existingTitles) continue
+            try {
+                val games = gameRepository.fetchGames(appIds)
+                if (games.isNotEmpty()) {
+                    val updated = _homeData.value ?: continue
+                    val newSections = updated.sections + StoreSection(title, games)
+                    val newData = updated.copy(sections = newSections)
+                    cacheGames(games)
+                    _homeData.value = newData
+                }
+                delay(1500)
+            } catch (_: Exception) { }
+        }
+
+        _homeData.value?.let { saveToFile(it) }
     }
 
     private suspend fun saveToFile(data: StoreHomeData) = withContext(Dispatchers.IO) {
