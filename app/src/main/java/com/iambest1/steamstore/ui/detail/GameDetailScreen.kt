@@ -1,6 +1,7 @@
 package com.iambest1.steamstore.ui.detail
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -396,28 +397,28 @@ private fun GameDetailContent(
             // Detailed description
             if (game.detailedDescription.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(12.dp))
-                Text("关于这款游戏", color = SteamTextPrimary, fontSize = 16.sp)
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = stripHtmlBasic(game.detailedDescription),
-                    color = SteamTextSecondary, fontSize = 13.sp, lineHeight = 19.sp
-                )
+                CollapsibleSection("关于这款游戏") {
+                    ExpandableText(
+                        text = stripHtmlBasic(game.detailedDescription),
+                        collapsedMaxLines = 8
+                    )
+                }
             }
 
             // System requirements
             if (game.pcRequirementsMin.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(16.dp))
-                Text("系统需求", color = SteamTextPrimary, fontSize = 16.sp)
-                Spacer(modifier = Modifier.height(8.dp))
-                DetailCard {
-                    Text("最低配置", color = SteamTextPrimary, fontSize = 13.sp)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(game.pcRequirementsMin, color = SteamTextMuted, fontSize = 12.sp, lineHeight = 17.sp)
-                    if (game.pcRequirementsRec.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Text("推荐配置", color = SteamTextPrimary, fontSize = 13.sp)
+                CollapsibleSection("系统需求") {
+                    DetailCard {
+                        Text("最低配置", color = SteamTextPrimary, fontSize = 13.sp)
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text(game.pcRequirementsRec, color = SteamTextMuted, fontSize = 12.sp, lineHeight = 17.sp)
+                        Text(game.pcRequirementsMin, color = SteamTextMuted, fontSize = 12.sp, lineHeight = 17.sp)
+                        if (game.pcRequirementsRec.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text("推荐配置", color = SteamTextPrimary, fontSize = 13.sp)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(game.pcRequirementsRec, color = SteamTextMuted, fontSize = 12.sp, lineHeight = 17.sp)
+                        }
                     }
                 }
             }
@@ -774,13 +775,9 @@ private fun ReviewCard(review: Review) {
             }
         }
         Spacer(modifier = Modifier.height(8.dp))
-        Text(
+        ExpandableText(
             text = review.review ?: "",
-            color = SteamTextSecondary,
-            fontSize = 13.sp,
-            lineHeight = 18.sp,
-            maxLines = 8,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+            collapsedMaxLines = 4
         )
         val ts = review.timestampCreated
         if (ts != null && ts > 0) {
@@ -810,4 +807,62 @@ private fun reviewScoreColor(score: Int): Color = when {
     score >= 5 -> Color(0xFFB9A074)
     score > 0 -> Color(0xFFC35C2C)
     else -> SteamTextMuted
+}
+
+@Composable
+private fun ExpandableText(
+    text: String,
+    color: Color = SteamTextSecondary,
+    fontSize: androidx.compose.ui.unit.TextUnit = 13.sp,
+    collapsedMaxLines: Int = 5
+) {
+    var expanded by remember { mutableStateOf(false) }
+    var hasOverflow by remember { mutableStateOf(false) }
+
+    Text(
+        text = text,
+        color = color,
+        fontSize = fontSize,
+        lineHeight = 19.sp,
+        maxLines = if (expanded) Int.MAX_VALUE else collapsedMaxLines,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        onTextLayout = { result -> hasOverflow = result.hasVisualOverflow || expanded }
+    )
+    if (hasOverflow || expanded) {
+        Text(
+            text = if (expanded) "收起 ▲" else "展开全部 ▼",
+            color = SteamLightBlue,
+            fontSize = 13.sp,
+            modifier = Modifier
+                .padding(top = 4.dp)
+                .clickable { expanded = !expanded }
+        )
+    }
+}
+
+@Composable
+private fun CollapsibleSection(
+    title: String,
+    initiallyExpanded: Boolean = false,
+    content: @Composable () -> Unit
+) {
+    var expanded by remember { mutableStateOf(initiallyExpanded) }
+
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { expanded = !expanded }
+                .padding(vertical = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(title, color = SteamTextPrimary, fontSize = 16.sp)
+            Text(if (expanded) "▲" else "▼", color = SteamTextMuted, fontSize = 12.sp)
+        }
+        if (expanded) {
+            Spacer(modifier = Modifier.height(8.dp))
+            content()
+        }
+    }
 }
