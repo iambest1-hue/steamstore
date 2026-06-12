@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil3.compose.AsyncImage
 import com.iambest1.steamstore.ui.theme.SteamDarkBlue
+import com.iambest1.steamstore.ui.theme.SteamDarkNavy
 import com.iambest1.steamstore.ui.theme.SteamButtonBlue
 import com.iambest1.steamstore.ui.theme.SteamLightBlue
 import com.iambest1.steamstore.ui.theme.SteamMediumBlue
@@ -226,7 +227,7 @@ fun ProfileScreen(
                         viewModel.updateTopUpSettings(amount, selectedFrequency)
                     }
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = SteamButtonBlue),
+                colors = ButtonDefaults.buttonColors(containerColor = SteamButtonBlue, contentColor = SteamDarkNavy),
                 shape = RoundedCornerShape(4.dp)
             ) {
                 Text("保存设置")

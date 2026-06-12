@@ -203,7 +203,7 @@ private fun PurchaseButton(
                 onClick = onPurchase,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(4.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = SteamButtonBlue)
+                colors = ButtonDefaults.buttonColors(containerColor = SteamButtonBlue, contentColor = SteamDarkNavy)
             ) {
                 Text("免费获取")
             }
@@ -213,7 +213,7 @@ private fun PurchaseButton(
                 onClick = onPurchase,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(4.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = SteamButtonBlue)
+                colors = ButtonDefaults.buttonColors(containerColor = SteamButtonBlue, contentColor = SteamDarkNavy)
             ) {
                 Text("购买 ${game.finalPrice}")
             }
