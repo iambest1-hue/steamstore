@@ -12,7 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.iambest1.steamstore.ui.theme.SteamLightBlue
+import com.iambest1.steamstore.ui.theme.SteamButtonBlue
 import com.iambest1.steamstore.ui.theme.SteamTextMuted
 import com.iambest1.steamstore.ui.theme.SteamTextPrimary
 
@@ -41,7 +41,7 @@ fun ErrorScreen(
         Spacer(modifier = Modifier.height(24.dp))
         Button(
             onClick = onRetry,
-            colors = ButtonDefaults.buttonColors(containerColor = SteamLightBlue)
+            colors = ButtonDefaults.buttonColors(containerColor = SteamButtonBlue)
         ) {
             Text("重试")
         }

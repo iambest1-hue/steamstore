@@ -5,15 +5,17 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 
 private val SteamDarkColorScheme = darkColorScheme(
-    primary = SteamLightBlue,
-    onPrimary = SteamDarkNavy,
+    primary = SteamButtonBlue,
+    onPrimary = SteamTextPrimary,
     secondary = SteamAccentBlue,
     background = SteamDarkBlue,
     onBackground = SteamTextPrimary,
     surface = SteamSurface,
     onSurface = SteamTextPrimary,
     surfaceVariant = SteamMediumBlue,
-    onSurfaceVariant = SteamTextSecondary
+    onSurfaceVariant = SteamTextSecondary,
+    inverseSurface = SteamDarkNavy,
+    inverseOnSurface = SteamTextPrimary
 )
 
 @Composable
