@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -74,6 +75,8 @@ import com.iambest1.steamstore.ui.theme.SteamTextSecondary
 fun GameDetailScreen(
     onBack: () -> Unit,
     onNavigateToCart: (() -> Unit)? = null,
+    onNavigateToStore: (() -> Unit)? = null,
+    onNavigateToLibrary: (() -> Unit)? = null,
     viewModel: GameDetailViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -127,6 +130,8 @@ fun GameDetailScreen(
         RefundBottomSheet(
             onDismiss = { showRefundDialog = false },
             onSubmit = { reason -> viewModel.requestRefund(reason) },
+            onNavigateToStore = onNavigateToStore,
+            onNavigateToLibrary = onNavigateToLibrary,
             isProcessing = isActionProcessing,
             viewModel = viewModel,
             snackbarHostState = snackbarHostState
@@ -256,19 +261,22 @@ private val refundReasons = listOf(
 private fun RefundBottomSheet(
     onDismiss: () -> Unit,
     onSubmit: (String) -> Unit,
+    onNavigateToStore: (() -> Unit)?,
+    onNavigateToLibrary: (() -> Unit)?,
     isProcessing: Boolean,
     viewModel: GameDetailViewModel,
     snackbarHostState: SnackbarHostState
 ) {
     var step by remember { mutableIntStateOf(0) }
     var selectedReason by remember { mutableStateOf("") }
+    var refundAmount by remember { mutableStateOf(0.0) }
 
     LaunchedEffect(Unit) {
         viewModel.refundResult.collect { result ->
             when (result) {
                 is RefundResult.Success -> {
-                    snackbarHostState.showSnackbar("退款已处理，¥%.2f 已退回您的钱包".format(result.amount))
-                    onDismiss()
+                    refundAmount = result.amount
+                    step = 3
                 }
                 is RefundResult.Expired -> {
                     snackbarHostState.showSnackbar("不符合退款条件：已超过购买后14天（已购买${result.daysSincePurchase}天）")
@@ -356,6 +364,40 @@ private fun RefundBottomSheet(
                         shape = RoundedCornerShape(4.dp),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = SteamTextMuted)
                     ) { Text("返回") }
+                }
+                3 -> {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.CheckCircle,
+                            contentDescription = null,
+                            tint = Color(0xFF5CB85C),
+                            modifier = Modifier.size(56.dp)
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text("退款成功", color = SteamTextPrimary, fontSize = 20.sp)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            "¥%.2f 已退回您的 Steam 钱包".format(refundAmount),
+                            color = SteamTextSecondary, fontSize = 14.sp
+                        )
+                        Spacer(modifier = Modifier.height(24.dp))
+                        Button(
+                            onClick = { onDismiss(); onNavigateToStore?.invoke() },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(4.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = SteamButtonBlue, contentColor = SteamTextPrimary)
+                        ) { Text("返回商店") }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = { onDismiss(); onNavigateToLibrary?.invoke() },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(4.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = SteamTextSecondary)
+                        ) { Text("返回游戏库") }
+                    }
                 }
             }
             Spacer(modifier = Modifier.height(24.dp))

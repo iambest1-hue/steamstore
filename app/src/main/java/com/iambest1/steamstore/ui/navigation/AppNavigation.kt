@@ -138,7 +138,19 @@ private fun MainContent() {
             ) {
                 GameDetailScreen(
                     onBack = { navController.popBackStack() },
-                    onNavigateToCart = { navController.navigate("cart") }
+                    onNavigateToCart = { navController.navigate("cart") },
+                    onNavigateToStore = {
+                        navController.navigate(Screen.Store.route) {
+                            popUpTo(navController.graph.findStartDestination().id) { inclusive = false }
+                            launchSingleTop = true
+                        }
+                    },
+                    onNavigateToLibrary = {
+                        navController.navigate(Screen.Library.route) {
+                            popUpTo(navController.graph.findStartDestination().id) { inclusive = false }
+                            launchSingleTop = true
+                        }
+                    }
                 )
             }
             composable("cart") {
