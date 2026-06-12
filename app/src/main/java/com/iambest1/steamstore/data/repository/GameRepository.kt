@@ -90,11 +90,11 @@ class GameRepository @Inject constructor(
                 group.subs?.map { sub ->
                     EditionInfo(
                         packageId = sub.packageId ?: 0,
-                        name = sub.optionText ?: "",
+                        name = stripHtml(sub.optionText ?: ""),
                         priceFormatted = if ((sub.priceInCentsWithDiscount ?: 0) > 0)
                             "¥ %.2f".format((sub.priceInCentsWithDiscount ?: 0) / 100.0) else "免费",
                         priceInCents = sub.priceInCentsWithDiscount ?: 0,
-                        discountText = sub.percentSavingsText ?: "",
+                        discountText = stripHtml(sub.percentSavingsText ?: ""),
                         discountPercent = sub.percentSavings ?: 0
                     )
                 } ?: emptyList()
