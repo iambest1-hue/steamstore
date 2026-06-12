@@ -69,6 +69,7 @@ import java.util.Locale
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(
+    onTransactionClick: () -> Unit = {},
     viewModel: ProfileViewModel = hiltViewModel()
 ) {
     val user by viewModel.user.collectAsState()
@@ -154,6 +155,16 @@ fun ProfileScreen(
                 fontSize = 12.sp
             )
         }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Transaction history button
+        OutlinedButton(
+            onClick = onTransactionClick,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(4.dp),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = SteamLightBlue)
+        ) { Text("📋 交易记录") }
 
         Spacer(modifier = Modifier.height(24.dp))
 

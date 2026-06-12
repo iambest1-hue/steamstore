@@ -48,6 +48,7 @@ import com.iambest1.steamstore.ui.search.SearchScreen
 import com.iambest1.steamstore.ui.store.CategoryGamesScreen
 import com.iambest1.steamstore.ui.store.CategoryViewModel
 import com.iambest1.steamstore.ui.store.StoreScreen
+import com.iambest1.steamstore.ui.transaction.TransactionScreen
 import com.iambest1.steamstore.ui.wishlist.WishlistScreen
 import com.iambest1.steamstore.ui.theme.SteamButtonBlue
 import com.iambest1.steamstore.ui.theme.SteamDarkNavy
@@ -144,7 +145,9 @@ private fun MainContent() {
                 )
             }
             composable(Screen.Profile.route) {
-                ProfileScreen()
+                ProfileScreen(
+                    onTransactionClick = { navController.navigate("transactions") }
+                )
             }
             composable("search") {
                 SearchScreen(
@@ -187,6 +190,9 @@ private fun MainContent() {
                         }
                     }
                 )
+            }
+            composable("transactions") {
+                TransactionScreen(onBack = { navController.popBackStack() })
             }
             composable("cart") {
                 CartScreen(

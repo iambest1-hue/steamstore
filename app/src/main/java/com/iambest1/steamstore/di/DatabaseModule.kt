@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.iambest1.steamstore.data.local.AppDatabase
 import com.iambest1.steamstore.data.local.CartDao
 import com.iambest1.steamstore.data.local.OwnedGameDao
+import com.iambest1.steamstore.data.local.TransactionDao
 import com.iambest1.steamstore.data.local.UserDao
 import com.iambest1.steamstore.data.local.WishlistDao
 import dagger.Module
@@ -46,5 +47,10 @@ object DatabaseModule {
     @Provides
     fun provideWishlistDao(database: AppDatabase): WishlistDao {
         return database.wishlistDao()
+    }
+
+    @Provides
+    fun provideTransactionDao(database: AppDatabase): TransactionDao {
+        return database.transactionDao()
     }
 }

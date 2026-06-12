@@ -2,6 +2,8 @@ package com.iambest1.steamstore.data.repository
 
 import com.iambest1.steamstore.data.local.OwnedGameDao
 import com.iambest1.steamstore.data.local.OwnedGameEntity
+import com.iambest1.steamstore.data.local.TransactionDao
+import com.iambest1.steamstore.data.local.TransactionEntity
 import com.iambest1.steamstore.data.local.UserDao
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
@@ -10,7 +12,8 @@ import javax.inject.Singleton
 @Singleton
 class LibraryRepository @Inject constructor(
     private val ownedGameDao: OwnedGameDao,
-    private val userDao: UserDao
+    private val userDao: UserDao,
+    private val transactionDao: TransactionDao
 ) {
     fun getOwnedGames(userId: Long): Flow<List<OwnedGameEntity>> {
         return ownedGameDao.getGamesByUser(userId)
@@ -56,6 +59,12 @@ class LibraryRepository @Inject constructor(
         val user = userDao.getUserByIdOnce(userId) ?: return RefundResult.Error("用户不存在")
         userDao.updateBalance(userId, user.balance + game.pricePaid)
         ownedGameDao.delete(userId, appId)
+        transactionDao.insert(
+            TransactionEntity(
+                userId = userId, appId = appId, gameName = game.name,
+                type = "refund", amount = game.pricePaid
+            )
+        )
         return RefundResult.Success(game.pricePaid)
     }
 }

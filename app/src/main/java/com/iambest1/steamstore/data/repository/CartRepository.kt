@@ -4,6 +4,8 @@ import com.iambest1.steamstore.data.local.CartDao
 import com.iambest1.steamstore.data.local.CartEntity
 import com.iambest1.steamstore.data.local.OwnedGameDao
 import com.iambest1.steamstore.data.local.OwnedGameEntity
+import com.iambest1.steamstore.data.local.TransactionDao
+import com.iambest1.steamstore.data.local.TransactionEntity
 import com.iambest1.steamstore.data.local.UserDao
 import com.iambest1.steamstore.data.local.WishlistDao
 import kotlinx.coroutines.flow.Flow
@@ -15,7 +17,8 @@ class CartRepository @Inject constructor(
     private val cartDao: CartDao,
     private val ownedGameDao: OwnedGameDao,
     private val userDao: UserDao,
-    private val wishlistDao: WishlistDao
+    private val wishlistDao: WishlistDao,
+    private val transactionDao: TransactionDao
 ) {
     fun getCartItems(userId: Long): Flow<List<CartEntity>> = cartDao.getCartItems(userId)
 
@@ -46,11 +49,14 @@ class CartRepository @Inject constructor(
         items.forEach { item ->
             ownedGameDao.insert(
                 OwnedGameEntity(
-                    userId = userId,
-                    appId = item.appId,
-                    name = item.name,
-                    headerImage = item.headerImage,
-                    pricePaid = item.price
+                    userId = userId, appId = item.appId, name = item.name,
+                    headerImage = item.headerImage, pricePaid = item.price
+                )
+            )
+            transactionDao.insert(
+                TransactionEntity(
+                    userId = userId, appId = item.appId, gameName = item.name,
+                    type = "purchase", amount = item.price
                 )
             )
             wishlistDao.delete(userId, item.appId)
