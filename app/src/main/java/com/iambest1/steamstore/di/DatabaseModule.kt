@@ -3,6 +3,7 @@ package com.iambest1.steamstore.di
 import android.content.Context
 import androidx.room.Room
 import com.iambest1.steamstore.data.local.AppDatabase
+import com.iambest1.steamstore.data.local.OwnedGameDao
 import com.iambest1.steamstore.data.local.UserDao
 import dagger.Module
 import dagger.Provides
@@ -28,5 +29,10 @@ object DatabaseModule {
     @Provides
     fun provideUserDao(database: AppDatabase): UserDao {
         return database.userDao()
+    }
+
+    @Provides
+    fun provideOwnedGameDao(database: AppDatabase): OwnedGameDao {
+        return database.ownedGameDao()
     }
 }

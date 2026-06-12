@@ -21,16 +21,22 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,11 +50,13 @@ import com.iambest1.steamstore.data.api.model.GameInfo
 import com.iambest1.steamstore.ui.components.ErrorScreen
 import com.iambest1.steamstore.ui.components.LoadingScreen
 import com.iambest1.steamstore.ui.components.UiState
+import com.iambest1.steamstore.ui.theme.SteamButtonBlue
 import com.iambest1.steamstore.ui.theme.SteamDarkBlue
 import com.iambest1.steamstore.ui.theme.SteamDarkNavy
 import com.iambest1.steamstore.ui.theme.SteamDiscountGreen
 import com.iambest1.steamstore.ui.theme.SteamDiscountText
 import com.iambest1.steamstore.ui.theme.SteamLightBlue
+import com.iambest1.steamstore.ui.theme.SteamMediumBlue
 import com.iambest1.steamstore.ui.theme.SteamTextMuted
 import com.iambest1.steamstore.ui.theme.SteamTextPrimary
 import com.iambest1.steamstore.ui.theme.SteamTextSecondary
@@ -60,6 +68,14 @@ fun GameDetailScreen(
     viewModel: GameDetailViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val isOwned by viewModel.isOwned.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(Unit) {
+        viewModel.purchaseMessage.collect { message ->
+            snackbarHostState.showSnackbar(message)
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -77,6 +93,7 @@ fun GameDetailScreen(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = SteamDarkNavy)
             )
         },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         containerColor = SteamDarkBlue
     ) { paddingValues ->
         when (val state = uiState) {
@@ -89,6 +106,8 @@ fun GameDetailScreen(
             is UiState.Success -> {
                 GameDetailContent(
                     game = state.data,
+                    isOwned = isOwned,
+                    onPurchase = viewModel::purchase,
                     modifier = Modifier.padding(paddingValues)
                 )
             }
@@ -99,6 +118,8 @@ fun GameDetailScreen(
 @Composable
 private fun GameDetailContent(
     game: GameInfo,
+    isOwned: Boolean,
+    onPurchase: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -106,7 +127,6 @@ private fun GameDetailContent(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
     ) {
-        // Screenshot carousel
         if (game.screenshots.isNotEmpty()) {
             ScreenshotCarousel(screenshots = game.screenshots)
         } else {
@@ -121,22 +141,23 @@ private fun GameDetailContent(
         }
 
         Column(modifier = Modifier.padding(16.dp)) {
-            // Game name
             Text(
                 text = game.name,
                 color = SteamTextPrimary,
-                fontSize = 22.sp,
-                style = androidx.compose.material3.MaterialTheme.typography.headlineMedium
+                fontSize = 22.sp
             )
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Price section
             PriceSection(game = game)
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Purchase button
+            PurchaseButton(game = game, isOwned = isOwned, onPurchase = onPurchase)
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Publisher & Release date
             if (game.publishers.isNotEmpty()) {
                 InfoRow(label = "发行商", value = game.publishers.joinToString(", "))
             }
@@ -146,13 +167,56 @@ private fun GameDetailContent(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Description
             Text(
                 text = game.shortDescription,
                 color = SteamTextSecondary,
                 fontSize = 14.sp,
                 lineHeight = 20.sp
             )
+        }
+    }
+}
+
+@Composable
+private fun PurchaseButton(
+    game: GameInfo,
+    isOwned: Boolean,
+    onPurchase: () -> Unit
+) {
+    when {
+        isOwned -> {
+            Button(
+                onClick = {},
+                enabled = false,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(4.dp),
+                colors = ButtonDefaults.buttonColors(
+                    disabledContainerColor = SteamMediumBlue,
+                    disabledContentColor = SteamTextMuted
+                )
+            ) {
+                Text("已拥有")
+            }
+        }
+        game.isFree -> {
+            Button(
+                onClick = onPurchase,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(4.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = SteamButtonBlue)
+            ) {
+                Text("免费获取")
+            }
+        }
+        else -> {
+            Button(
+                onClick = onPurchase,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(4.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = SteamButtonBlue)
+            ) {
+                Text("购买 ${game.finalPrice}")
+            }
         }
     }
 }
