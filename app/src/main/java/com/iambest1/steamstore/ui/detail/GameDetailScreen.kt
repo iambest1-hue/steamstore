@@ -130,7 +130,6 @@ fun GameDetailScreen(
                     isProcessing = isActionProcessing,
                     onAddToCart = viewModel::addToCart,
                     onAddEditionToCart = viewModel::addEditionToCart,
-                    onAcquireFree = viewModel::acquireFreeGame,
                     onToggleWishlist = {
                         if (isInWishlist) showWishlistRemoveDialog = true
                         else viewModel.toggleWishlist()
@@ -189,7 +188,6 @@ private fun GameDetailContent(
     isProcessing: Boolean,
     onAddToCart: () -> Unit,
     onAddEditionToCart: (EditionInfo) -> Unit,
-    onAcquireFree: () -> Unit,
     onToggleWishlist: () -> Unit,
     onNavigateToCart: (() -> Unit)?,
     onRefundClick: () -> Unit,
@@ -275,13 +273,6 @@ private fun GameDetailContent(
                         )
                     ) { Text(if (isInWishlist) "♥ 已在心愿单中" else "♡ 添加至心愿单") }
                 }
-                game.isFree -> {
-                    Button(
-                        onClick = onAcquireFree, modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(4.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = SteamButtonBlue, contentColor = SteamTextPrimary)
-                    ) { Text("免费获取") }
-                }
                 isInCart -> {
                     Button(
                         onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth(),
@@ -304,7 +295,7 @@ private fun GameDetailContent(
                         onClick = onAddToCart, modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(4.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = SteamButtonBlue, contentColor = SteamTextPrimary)
-                    ) { Text("添加至购物车") }
+                    ) { Text(if (game.isFree) "免费 — 添加至购物车" else "添加至购物车") }
                 }
             }
 
