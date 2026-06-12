@@ -22,4 +22,7 @@ interface OwnedGameDao {
 
     @Query("DELETE FROM owned_games WHERE userId = :userId AND appId = :appId")
     suspend fun delete(userId: Long, appId: Int)
+
+    @Query("SELECT * FROM owned_games WHERE userId = :userId AND appId = :appId LIMIT 1")
+    suspend fun getOwnedGame(userId: Long, appId: Int): OwnedGameEntity?
 }

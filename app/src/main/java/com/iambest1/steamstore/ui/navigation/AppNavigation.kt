@@ -1,10 +1,17 @@
 package com.iambest1.steamstore.ui.navigation
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Store
+import androidx.compose.material3.Badge
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -14,8 +21,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -25,14 +35,19 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.iambest1.steamstore.ui.cart.CartScreen
+import com.iambest1.steamstore.ui.cart.CheckoutScreen
+import com.iambest1.steamstore.ui.cart.PurchaseSuccessScreen
 import com.iambest1.steamstore.ui.detail.GameDetailScreen
+import com.iambest1.steamstore.ui.library.LibraryScreen
 import com.iambest1.steamstore.ui.login.LoginScreen
 import com.iambest1.steamstore.ui.profile.ProfileScreen
-import com.iambest1.steamstore.ui.library.LibraryScreen
 import com.iambest1.steamstore.ui.store.StoreScreen
+import com.iambest1.steamstore.ui.theme.SteamButtonBlue
 import com.iambest1.steamstore.ui.theme.SteamDarkNavy
 import com.iambest1.steamstore.ui.theme.SteamLightBlue
 import com.iambest1.steamstore.ui.theme.SteamTextMuted
+import com.iambest1.steamstore.ui.theme.SteamTextPrimary
 
 sealed class Screen(val route: String, val label: String, val icon: ImageVector) {
     data object Store : Screen("store", "商店", Icons.Filled.Store)
@@ -73,9 +88,7 @@ private fun MainContent() {
                             selected = currentDestination?.hierarchy?.any { it.route == screen.route } == true,
                             onClick = {
                                 navController.navigate(screen.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
-                                    }
+                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                                     launchSingleTop = true
                                     restoreState = true
                                 }
@@ -91,6 +104,14 @@ private fun MainContent() {
                     }
                 }
             }
+        },
+        floatingActionButton = {
+            if (showBottomBar && currentDestination?.route == Screen.Store.route) {
+                CartFab(
+                    viewModel = hiltViewModel<CartFabViewModel>(),
+                    onClick = { navController.navigate("cart") }
+                )
+            }
         }
     ) { innerPadding ->
         NavHost(
@@ -100,16 +121,12 @@ private fun MainContent() {
         ) {
             composable(Screen.Store.route) {
                 StoreScreen(
-                    onGameClick = { appId ->
-                        navController.navigate("detail/$appId")
-                    }
+                    onGameClick = { appId -> navController.navigate("detail/$appId") }
                 )
             }
             composable(Screen.Library.route) {
                 LibraryScreen(
-                    onGameClick = { appId ->
-                        navController.navigate("detail/$appId")
-                    }
+                    onGameClick = { appId -> navController.navigate("detail/$appId") }
                 )
             }
             composable(Screen.Profile.route) {
@@ -119,7 +136,59 @@ private fun MainContent() {
                 route = "detail/{appId}",
                 arguments = listOf(navArgument("appId") { type = NavType.IntType })
             ) {
-                GameDetailScreen(onBack = { navController.popBackStack() })
+                GameDetailScreen(
+                    onBack = { navController.popBackStack() },
+                    onNavigateToCart = { navController.navigate("cart") }
+                )
+            }
+            composable("cart") {
+                CartScreen(
+                    onBack = { navController.popBackStack() },
+                    onCheckout = { navController.navigate("checkout") }
+                )
+            }
+            composable("checkout") {
+                CheckoutScreen(
+                    onBack = { navController.popBackStack() },
+                    onSuccess = {
+                        navController.navigate("purchase-success") {
+                            popUpTo("cart") { inclusive = true }
+                        }
+                    }
+                )
+            }
+            composable("purchase-success") {
+                PurchaseSuccessScreen(
+                    onBackToStore = {
+                        navController.navigate(Screen.Store.route) {
+                            popUpTo(navController.graph.findStartDestination().id) { inclusive = true }
+                        }
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CartFab(viewModel: CartFabViewModel, onClick: () -> Unit) {
+    val cartCount by viewModel.cartCount.collectAsState()
+    Box {
+        FloatingActionButton(
+            onClick = onClick,
+            containerColor = SteamButtonBlue,
+            contentColor = SteamTextPrimary,
+            shape = CircleShape,
+            modifier = Modifier.size(52.dp)
+        ) {
+            Icon(Icons.Filled.ShoppingCart, contentDescription = "购物车", modifier = Modifier.size(24.dp))
+        }
+        if (cartCount > 0) {
+            Badge(
+                modifier = Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp),
+                containerColor = androidx.compose.ui.graphics.Color(0xFFFF4444)
+            ) {
+                Text(cartCount.toString(), fontSize = 10.sp)
             }
         }
     }

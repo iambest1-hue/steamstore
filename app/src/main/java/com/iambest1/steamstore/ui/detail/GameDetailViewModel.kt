@@ -4,9 +4,10 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.iambest1.steamstore.data.api.model.GameInfo
+import com.iambest1.steamstore.data.repository.CartRepository
 import com.iambest1.steamstore.data.repository.GameRepository
 import com.iambest1.steamstore.data.repository.LibraryRepository
-import com.iambest1.steamstore.data.repository.PurchaseResult
+import com.iambest1.steamstore.data.repository.RefundResult
 import com.iambest1.steamstore.data.repository.UserRepository
 import com.iambest1.steamstore.ui.components.UiState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -28,6 +29,7 @@ class GameDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val gameRepository: GameRepository,
     private val libraryRepository: LibraryRepository,
+    private val cartRepository: CartRepository,
     private val userRepository: UserRepository
 ) : ViewModel() {
 
@@ -41,8 +43,16 @@ class GameDetailViewModel @Inject constructor(
         if (userId != null) libraryRepository.isOwnedFlow(userId, appId) else flowOf(false)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
-    private val _purchaseMessage = MutableSharedFlow<String>()
-    val purchaseMessage: SharedFlow<String> = _purchaseMessage
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val isInCart: StateFlow<Boolean> = userRepository.currentUserId.flatMapLatest { userId ->
+        if (userId != null) cartRepository.isInCart(userId, appId) else flowOf(false)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    private val _message = MutableSharedFlow<String>()
+    val message: SharedFlow<String> = _message
+
+    private val _refundResult = MutableSharedFlow<RefundResult>()
+    val refundResult: SharedFlow<RefundResult> = _refundResult
 
     init {
         loadGameDetail()
@@ -52,26 +62,30 @@ class GameDetailViewModel @Inject constructor(
         loadGameDetail()
     }
 
-    fun purchase() {
+    fun addToCart() {
         val game = (_uiState.value as? UiState.Success)?.data ?: return
         viewModelScope.launch {
             val userId = userRepository.currentUserId.first() ?: return@launch
             val price = extractPrice(game)
-            val result = libraryRepository.purchaseGame(
-                userId = userId,
-                appId = game.appId,
-                name = game.name,
-                headerImage = game.headerImage,
-                price = price
-            )
-            when (result) {
-                is PurchaseResult.Success -> _purchaseMessage.emit("购买成功！${game.name} 已加入游戏库")
-                is PurchaseResult.AlreadyOwned -> _purchaseMessage.emit("你已拥有此游戏")
-                is PurchaseResult.InsufficientBalance -> _purchaseMessage.emit(
-                    "余额不足（需要 ¥%.2f，当前 ¥%.2f）".format(result.price, result.balance)
-                )
-                is PurchaseResult.Error -> _purchaseMessage.emit(result.message)
-            }
+            cartRepository.addToCart(userId, game.appId, game.name, game.headerImage, price)
+            _message.emit("${game.name} 已添加至购物车")
+        }
+    }
+
+    fun acquireFreeGame() {
+        val game = (_uiState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            val userId = userRepository.currentUserId.first() ?: return@launch
+            libraryRepository.purchaseGame(userId, game.appId, game.name, game.headerImage, 0.0)
+            _message.emit("${game.name} 已加入游戏库")
+        }
+    }
+
+    fun requestRefund(reason: String) {
+        viewModelScope.launch {
+            val userId = userRepository.currentUserId.first() ?: return@launch
+            val result = libraryRepository.requestRefund(userId, appId, reason)
+            _refundResult.emit(result)
         }
     }
 

@@ -26,20 +26,27 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -47,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil3.compose.AsyncImage
 import com.iambest1.steamstore.data.api.model.GameInfo
+import com.iambest1.steamstore.data.repository.RefundResult
 import com.iambest1.steamstore.ui.components.ErrorScreen
 import com.iambest1.steamstore.ui.components.LoadingScreen
 import com.iambest1.steamstore.ui.components.UiState
@@ -65,16 +73,17 @@ import com.iambest1.steamstore.ui.theme.SteamTextSecondary
 @Composable
 fun GameDetailScreen(
     onBack: () -> Unit,
+    onNavigateToCart: (() -> Unit)? = null,
     viewModel: GameDetailViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val isOwned by viewModel.isOwned.collectAsState()
+    val isInCart by viewModel.isInCart.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
+    var showRefundDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        viewModel.purchaseMessage.collect { message ->
-            snackbarHostState.showSnackbar(message)
-        }
+        viewModel.message.collect { snackbarHostState.showSnackbar(it) }
     }
 
     Scaffold(
@@ -83,11 +92,7 @@ fun GameDetailScreen(
                 title = { },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "返回",
-                            tint = SteamTextPrimary
-                        )
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回", tint = SteamTextPrimary)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = SteamDarkNavy)
@@ -99,19 +104,33 @@ fun GameDetailScreen(
         when (val state = uiState) {
             is UiState.Loading -> LoadingScreen(modifier = Modifier.padding(paddingValues))
             is UiState.Error -> ErrorScreen(
-                message = state.message,
-                onRetry = viewModel::retry,
-                modifier = Modifier.padding(paddingValues)
+                message = state.message, onRetry = viewModel::retry, modifier = Modifier.padding(paddingValues)
             )
             is UiState.Success -> {
                 GameDetailContent(
                     game = state.data,
                     isOwned = isOwned,
-                    onPurchase = viewModel::purchase,
+                    isInCart = isInCart,
+                    onAddToCart = viewModel::addToCart,
+                    onAcquireFree = viewModel::acquireFreeGame,
+                    onNavigateToCart = onNavigateToCart,
+                    onRefundClick = { showRefundDialog = true },
                     modifier = Modifier.padding(paddingValues)
                 )
             }
         }
+    }
+
+    if (showRefundDialog) {
+        RefundBottomSheet(
+            onDismiss = { showRefundDialog = false },
+            onSubmit = { reason ->
+                viewModel.requestRefund(reason)
+                showRefundDialog = false
+            },
+            viewModel = viewModel,
+            snackbarHostState = snackbarHostState
+        )
     }
 }
 
@@ -119,146 +138,216 @@ fun GameDetailScreen(
 private fun GameDetailContent(
     game: GameInfo,
     isOwned: Boolean,
-    onPurchase: () -> Unit,
+    isInCart: Boolean,
+    onAddToCart: () -> Unit,
+    onAcquireFree: () -> Unit,
+    onNavigateToCart: (() -> Unit)?,
+    onRefundClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState())
     ) {
         if (game.screenshots.isNotEmpty()) {
             ScreenshotCarousel(screenshots = game.screenshots)
         } else {
             AsyncImage(
-                model = game.headerImage,
-                contentDescription = game.name,
+                model = game.headerImage, contentDescription = game.name,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(16f / 9f)
+                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
             )
         }
 
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = game.name,
-                color = SteamTextPrimary,
-                fontSize = 22.sp
-            )
-
+            Text(text = game.name, color = SteamTextPrimary, fontSize = 22.sp)
             Spacer(modifier = Modifier.height(12.dp))
-
             PriceSection(game = game)
-
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Purchase button
-            PurchaseButton(game = game, isOwned = isOwned, onPurchase = onPurchase)
+            // Action buttons
+            when {
+                isOwned -> {
+                    Button(
+                        onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(4.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            disabledContainerColor = SteamMediumBlue, disabledContentColor = SteamTextMuted
+                        )
+                    ) { Text("已在库中") }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = onRefundClick, modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(4.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = SteamTextSecondary)
+                    ) { Text("申请退款") }
+                }
+                game.isFree -> {
+                    Button(
+                        onClick = onAcquireFree, modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(4.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = SteamButtonBlue, contentColor = SteamTextPrimary)
+                    ) { Text("免费获取") }
+                }
+                isInCart -> {
+                    Button(
+                        onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(4.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            disabledContainerColor = SteamMediumBlue, disabledContentColor = SteamTextMuted
+                        )
+                    ) { Text("已在购物车中") }
+                    if (onNavigateToCart != null) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = onNavigateToCart, modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(4.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = SteamLightBlue)
+                        ) { Text("查看购物车") }
+                    }
+                }
+                else -> {
+                    Button(
+                        onClick = onAddToCart, modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(4.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = SteamButtonBlue, contentColor = SteamTextPrimary)
+                    ) { Text("添加至购物车") }
+                }
+            }
 
             Spacer(modifier = Modifier.height(16.dp))
-
-            if (game.publishers.isNotEmpty()) {
-                InfoRow(label = "发行商", value = game.publishers.joinToString(", "))
-            }
-            if (game.releaseDate.isNotEmpty()) {
-                InfoRow(label = "发行日期", value = game.releaseDate)
-            }
-
+            if (game.publishers.isNotEmpty()) InfoRow(label = "发行商", value = game.publishers.joinToString(", "))
+            if (game.releaseDate.isNotEmpty()) InfoRow(label = "发行日期", value = game.releaseDate)
             Spacer(modifier = Modifier.height(16.dp))
-
-            Text(
-                text = game.shortDescription,
-                color = SteamTextSecondary,
-                fontSize = 14.sp,
-                lineHeight = 20.sp
-            )
+            Text(text = game.shortDescription, color = SteamTextSecondary, fontSize = 14.sp, lineHeight = 20.sp)
         }
     }
 }
 
+// ---- Refund Bottom Sheet (multi-step) ----
+
+private val refundReasons = listOf(
+    "游戏不好玩",
+    "买错了 / 误购",
+    "我的设备无法运行此游戏",
+    "游戏存在质量问题",
+    "其他原因"
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PurchaseButton(
-    game: GameInfo,
-    isOwned: Boolean,
-    onPurchase: () -> Unit
+private fun RefundBottomSheet(
+    onDismiss: () -> Unit,
+    onSubmit: (String) -> Unit,
+    viewModel: GameDetailViewModel,
+    snackbarHostState: SnackbarHostState
 ) {
-    when {
-        isOwned -> {
-            Button(
-                onClick = {},
-                enabled = false,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(4.dp),
-                colors = ButtonDefaults.buttonColors(
-                    disabledContainerColor = SteamMediumBlue,
-                    disabledContentColor = SteamTextMuted
-                )
-            ) {
-                Text("已拥有")
+    var step by remember { mutableIntStateOf(0) }
+    var selectedReason by remember { mutableStateOf("") }
+
+    LaunchedEffect(Unit) {
+        viewModel.refundResult.collect { result ->
+            when (result) {
+                is RefundResult.Success -> {
+                    snackbarHostState.showSnackbar("退款已处理，¥%.2f 已退回您的钱包".format(result.amount))
+                    onDismiss()
+                }
+                is RefundResult.Expired -> {
+                    snackbarHostState.showSnackbar("不符合退款条件：已超过购买后14天（已购买${result.daysSincePurchase}天）")
+                    onDismiss()
+                }
+                is RefundResult.NotOwned -> {
+                    snackbarHostState.showSnackbar("您未拥有此游戏")
+                    onDismiss()
+                }
+                is RefundResult.Error -> {
+                    snackbarHostState.showSnackbar(result.message)
+                    onDismiss()
+                }
             }
         }
-        game.isFree -> {
-            Button(
-                onClick = onPurchase,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(4.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = SteamButtonBlue, contentColor = SteamTextPrimary)
-            ) {
-                Text("免费获取")
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = SteamDarkNavy
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+            when (step) {
+                0 -> {
+                    Text("选择退款原因", color = SteamTextPrimary, fontSize = 18.sp)
+                    Spacer(modifier = Modifier.height(16.dp))
+                    refundReasons.forEach { reason ->
+                        OutlinedButton(
+                            onClick = { selectedReason = reason; step = 1 },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            shape = RoundedCornerShape(4.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = SteamTextSecondary)
+                        ) { Text(reason) }
+                    }
+                }
+                1 -> {
+                    Text("确认退款", color = SteamTextPrimary, fontSize = 18.sp)
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(SteamMediumBlue)
+                            .padding(16.dp)
+                    ) {
+                        InfoRow(label = "退款原因", value = selectedReason)
+                        InfoRow(label = "退款去向", value = "Steam 钱包")
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "退款将在确认后立即到账（模拟）",
+                            color = SteamTextMuted, fontSize = 12.sp
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    Button(
+                        onClick = { onSubmit(selectedReason) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(4.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = SteamButtonBlue, contentColor = SteamTextPrimary)
+                    ) { Text("提交退款申请") }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    OutlinedButton(
+                        onClick = { step = 0 },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(4.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = SteamTextMuted)
+                    ) { Text("返回") }
+                }
             }
-        }
-        else -> {
-            Button(
-                onClick = onPurchase,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(4.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = SteamButtonBlue, contentColor = SteamTextPrimary)
-            ) {
-                Text("购买 ${game.finalPrice}")
-            }
+            Spacer(modifier = Modifier.height(24.dp))
         }
     }
 }
 
+// ---- Shared components ----
+
 @Composable
-private fun ScreenshotCarousel(
-    screenshots: List<String>,
-    modifier: Modifier = Modifier
-) {
+private fun ScreenshotCarousel(screenshots: List<String>, modifier: Modifier = Modifier) {
     val pagerState = rememberPagerState(pageCount = { screenshots.size })
-
     Box(modifier = modifier) {
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(16f / 9f)
-        ) { page ->
-            AsyncImage(
-                model = screenshots[page],
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
+        HorizontalPager(state = pagerState, modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)) { page ->
+            AsyncImage(model = screenshots[page], contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         }
-
         if (screenshots.size > 1) {
             Row(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 12.dp),
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 repeat(screenshots.size.coerceAtMost(10)) { index ->
                     Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (index == pagerState.currentPage) SteamLightBlue
-                                else SteamTextMuted.copy(alpha = 0.5f)
-                            )
+                        modifier = Modifier.size(6.dp).clip(CircleShape).background(
+                            if (index == pagerState.currentPage) SteamLightBlue else SteamTextMuted.copy(alpha = 0.5f)
+                        )
                     )
                 }
             }
@@ -268,53 +357,25 @@ private fun ScreenshotCarousel(
 
 @Composable
 private fun PriceSection(game: GameInfo, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         if (game.discountPercent > 0) {
-            Box(
-                modifier = Modifier
-                    .background(SteamDiscountGreen, RoundedCornerShape(4.dp))
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
-            ) {
-                Text(
-                    text = "-${game.discountPercent}%",
-                    color = SteamDiscountText,
-                    fontSize = 16.sp
-                )
+            Box(modifier = Modifier.background(SteamDiscountGreen, RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 4.dp)) {
+                Text(text = "-${game.discountPercent}%", color = SteamDiscountText, fontSize = 16.sp)
             }
             Spacer(modifier = Modifier.width(8.dp))
             if (game.originalPrice.isNotEmpty()) {
-                Text(
-                    text = game.originalPrice,
-                    color = SteamTextMuted,
-                    fontSize = 14.sp,
-                    textDecoration = TextDecoration.LineThrough
-                )
+                Text(text = game.originalPrice, color = SteamTextMuted, fontSize = 14.sp, textDecoration = TextDecoration.LineThrough)
                 Spacer(modifier = Modifier.width(8.dp))
             }
         }
-        Text(
-            text = game.finalPrice,
-            color = SteamTextPrimary,
-            fontSize = 16.sp
-        )
+        Text(text = game.finalPrice, color = SteamTextPrimary, fontSize = 16.sp)
     }
 }
 
 @Composable
 private fun InfoRow(label: String, value: String) {
     Row(modifier = Modifier.padding(vertical = 4.dp)) {
-        Text(
-            text = "$label：",
-            color = SteamTextMuted,
-            fontSize = 13.sp
-        )
-        Text(
-            text = value,
-            color = SteamTextSecondary,
-            fontSize = 13.sp
-        )
+        Text(text = "$label：", color = SteamTextMuted, fontSize = 13.sp)
+        Text(text = value, color = SteamTextSecondary, fontSize = 13.sp)
     }
 }
