@@ -76,6 +76,9 @@ class GameDetailViewModel @Inject constructor(
     private val _reviews = MutableStateFlow<List<Review>>(emptyList())
     val reviews: StateFlow<List<Review>> = _reviews
 
+    private val _helpfulReviews = MutableStateFlow<List<Review>>(emptyList())
+    val helpfulReviews: StateFlow<List<Review>> = _helpfulReviews
+
     init {
         loadGameDetail()
         loadReviews()
@@ -141,6 +144,12 @@ class GameDetailViewModel @Inject constructor(
                 val response = apiService.getReviews(appId)
                 _reviewSummary.value = response.querySummary
                 _reviews.value = response.reviews?.filter { !it.review.isNullOrBlank() } ?: emptyList()
+            } catch (_: Exception) { }
+        }
+        viewModelScope.launch {
+            try {
+                val response = apiService.getReviews(appId, filter = "all")
+                _helpfulReviews.value = response.reviews?.filter { !it.review.isNullOrBlank() } ?: emptyList()
             } catch (_: Exception) { }
         }
     }

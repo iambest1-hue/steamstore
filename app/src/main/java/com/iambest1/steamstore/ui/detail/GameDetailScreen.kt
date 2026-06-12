@@ -90,6 +90,7 @@ fun GameDetailScreen(
     val isActionProcessing by viewModel.isActionProcessing.collectAsState()
     val reviewSummary by viewModel.reviewSummary.collectAsState()
     val reviews by viewModel.reviews.collectAsState()
+    val helpfulReviews by viewModel.helpfulReviews.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     var showRefundDialog by remember { mutableStateOf(false) }
     var showWishlistRemoveDialog by remember { mutableStateOf(false) }
@@ -134,6 +135,7 @@ fun GameDetailScreen(
                     onNavigateToCart = onNavigateToCart,
                     onRefundClick = { showRefundDialog = true },
                     reviewSummary = reviewSummary,
+                    helpfulReviews = helpfulReviews,
                     reviews = reviews,
                     modifier = Modifier.padding(paddingValues)
                 )
@@ -187,6 +189,7 @@ private fun GameDetailContent(
     onNavigateToCart: (() -> Unit)?,
     onRefundClick: () -> Unit,
     reviewSummary: ReviewSummary?,
+    helpfulReviews: List<Review>,
     reviews: List<Review>,
     modifier: Modifier = Modifier
 ) {
@@ -342,6 +345,16 @@ private fun GameDetailContent(
                     }
                 }
                 Spacer(modifier = Modifier.height(12.dp))
+            }
+
+            // Most helpful reviews
+            if (helpfulReviews.isNotEmpty()) {
+                Text("最有价值的评测", color = SteamTextPrimary, fontSize = 16.sp)
+                Spacer(modifier = Modifier.height(8.dp))
+                helpfulReviews.take(5).forEach { review ->
+                    ReviewCard(review = review)
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
             }
 
             // User review comments
