@@ -55,6 +55,8 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil3.compose.AsyncImage
 import com.iambest1.steamstore.data.api.model.GameInfo
+import com.iambest1.steamstore.data.api.model.Review
+import com.iambest1.steamstore.data.api.model.ReviewSummary
 import com.iambest1.steamstore.data.repository.RefundResult
 import com.iambest1.steamstore.ui.components.ErrorScreen
 import com.iambest1.steamstore.ui.components.LoadingScreen
@@ -85,6 +87,8 @@ fun GameDetailScreen(
     val isInCart by viewModel.isInCart.collectAsState()
     val isInWishlist by viewModel.isInWishlist.collectAsState()
     val isActionProcessing by viewModel.isActionProcessing.collectAsState()
+    val reviewSummary by viewModel.reviewSummary.collectAsState()
+    val reviews by viewModel.reviews.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     var showRefundDialog by remember { mutableStateOf(false) }
     var showWishlistRemoveDialog by remember { mutableStateOf(false) }
@@ -128,6 +132,8 @@ fun GameDetailScreen(
                     },
                     onNavigateToCart = onNavigateToCart,
                     onRefundClick = { showRefundDialog = true },
+                    reviewSummary = reviewSummary,
+                    reviews = reviews,
                     modifier = Modifier.padding(paddingValues)
                 )
             }
@@ -179,6 +185,8 @@ private fun GameDetailContent(
     onToggleWishlist: () -> Unit,
     onNavigateToCart: (() -> Unit)?,
     onRefundClick: () -> Unit,
+    reviewSummary: ReviewSummary?,
+    reviews: List<Review>,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -302,13 +310,27 @@ private fun GameDetailContent(
             }
 
             // Reviews & Metacritic
-            if (game.recommendationCount > 0 || game.metacriticScore > 0) {
+            if (reviewSummary != null || game.metacriticScore > 0) {
                 DetailCard {
-                    if (game.recommendationCount > 0) {
-                        InfoRow(label = "用户评测", value = "${formatCount(game.recommendationCount)} 篇用户评测")
+                    Text("用户评测", color = SteamTextPrimary, fontSize = 14.sp)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    if (reviewSummary != null) {
+                        val label = translateReviewScore(reviewSummary.reviewScoreDesc ?: "")
+                        val positive = reviewSummary.totalPositive ?: 0
+                        val total = reviewSummary.totalReviews ?: 0
+                        val pct = if (total > 0) (positive * 100 / total) else 0
+                        val labelColor = reviewScoreColor(reviewSummary.reviewScore ?: 0)
+
+                        Text(label, color = labelColor, fontSize = 16.sp)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            "${formatCount(total)} 篇评测中有 $pct% 为好评",
+                            color = SteamTextMuted, fontSize = 12.sp
+                        )
                     }
                     if (game.metacriticScore > 0) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Metacritic：", color = SteamTextMuted, fontSize = 13.sp)
                             Box(
                                 modifier = Modifier
@@ -319,6 +341,16 @@ private fun GameDetailContent(
                     }
                 }
                 Spacer(modifier = Modifier.height(12.dp))
+            }
+
+            // User review comments
+            if (reviews.isNotEmpty()) {
+                Text("最新评测", color = SteamTextPrimary, fontSize = 16.sp)
+                Spacer(modifier = Modifier.height(8.dp))
+                reviews.take(10).forEach { review ->
+                    ReviewCard(review = review)
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
             }
 
             // Game info card
@@ -709,4 +741,73 @@ private fun categoryIcon(category: String): String = when {
     category.contains("editor", true) -> "🛠️"
     category.contains("Family") -> "👨‍👩‍👧‍👦"
     else -> "✔️"
+}
+
+@Composable
+private fun ReviewCard(review: Review) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(4.dp))
+            .background(SteamCardBackground)
+            .padding(12.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = if (review.votedUp == true) "👍" else "👎",
+                fontSize = 16.sp
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = if (review.votedUp == true) "推荐" else "不推荐",
+                color = if (review.votedUp == true) Color(0xFF66CC33) else Color(0xFFFF4444),
+                fontSize = 13.sp
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            val playtime = review.author?.playtimeForever ?: 0
+            if (playtime > 0) {
+                Text(
+                    text = "游玩 %.1f 小时".format(playtime / 60.0),
+                    color = SteamTextMuted,
+                    fontSize = 11.sp
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = review.review ?: "",
+            color = SteamTextSecondary,
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            maxLines = 8,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+        )
+        val ts = review.timestampCreated
+        if (ts != null && ts > 0) {
+            Spacer(modifier = Modifier.height(6.dp))
+            val date = java.text.SimpleDateFormat("yyyy年M月d日", java.util.Locale.CHINA)
+                .format(java.util.Date(ts * 1000))
+            Text(text = "发布于 $date", color = SteamTextMuted, fontSize = 11.sp)
+        }
+    }
+}
+
+private fun translateReviewScore(desc: String): String = when (desc) {
+    "Overwhelmingly Positive" -> "好评如潮"
+    "Very Positive" -> "特别好评"
+    "Positive" -> "多半好评"
+    "Mostly Positive" -> "多半好评"
+    "Mixed" -> "褒贬不一"
+    "Mostly Negative" -> "多半差评"
+    "Negative" -> "差评"
+    "Very Negative" -> "特别差评"
+    "Overwhelmingly Negative" -> "差评如潮"
+    else -> desc.ifEmpty { "暂无评测" }
+}
+
+private fun reviewScoreColor(score: Int): Color = when {
+    score >= 7 -> Color(0xFF66C0F4)
+    score >= 5 -> Color(0xFFB9A074)
+    score > 0 -> Color(0xFFC35C2C)
+    else -> SteamTextMuted
 }

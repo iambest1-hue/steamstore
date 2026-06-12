@@ -3,6 +3,7 @@ package com.iambest1.steamstore.data.api
 import com.iambest1.steamstore.data.api.model.AppDetailWrapper
 import com.iambest1.steamstore.data.api.model.FeaturedCategoriesResponse
 import com.iambest1.steamstore.data.api.model.FeaturedResponse
+import com.iambest1.steamstore.data.api.model.ReviewResponse
 import com.iambest1.steamstore.data.api.model.SearchResponse
 import retrofit2.http.GET
 import retrofit2.http.Query
@@ -34,4 +35,14 @@ interface SteamApiService {
         @Query("cc") cc: String = "cn",
         @Query("l") language: String = "schinese"
     ): FeaturedCategoriesResponse
+
+    @GET("appreviews/{appId}")
+    suspend fun getReviews(
+        @retrofit2.http.Path("appId") appId: Int,
+        @Query("json") json: Int = 1,
+        @Query("language") language: String = "schinese",
+        @Query("num_per_page") numPerPage: Int = 10,
+        @Query("filter") filter: String = "recent",
+        @Query("purchase_type") purchaseType: String = "all"
+    ): ReviewResponse
 }

@@ -3,7 +3,10 @@ package com.iambest1.steamstore.ui.detail
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.iambest1.steamstore.data.api.SteamApiService
 import com.iambest1.steamstore.data.api.model.GameInfo
+import com.iambest1.steamstore.data.api.model.Review
+import com.iambest1.steamstore.data.api.model.ReviewSummary
 import com.iambest1.steamstore.data.repository.CartRepository
 import com.iambest1.steamstore.data.repository.GameRepository
 import com.iambest1.steamstore.data.repository.LibraryRepository
@@ -35,7 +38,8 @@ class GameDetailViewModel @Inject constructor(
     private val cartRepository: CartRepository,
     private val userRepository: UserRepository,
     private val wishlistRepository: WishlistRepository,
-    private val storeRepository: StoreRepository
+    private val storeRepository: StoreRepository,
+    private val apiService: SteamApiService
 ) : ViewModel() {
 
     private val appId: Int = savedStateHandle["appId"] ?: 0
@@ -66,8 +70,15 @@ class GameDetailViewModel @Inject constructor(
 
     val isActionProcessing = MutableStateFlow(false)
 
+    private val _reviewSummary = MutableStateFlow<ReviewSummary?>(null)
+    val reviewSummary: StateFlow<ReviewSummary?> = _reviewSummary
+
+    private val _reviews = MutableStateFlow<List<Review>>(emptyList())
+    val reviews: StateFlow<List<Review>> = _reviews
+
     init {
         loadGameDetail()
+        loadReviews()
     }
 
     fun retry() {
@@ -121,6 +132,16 @@ class GameDetailViewModel @Inject constructor(
             val result = libraryRepository.requestRefund(userId, appId, reason)
             isActionProcessing.value = false
             _refundResult.emit(result)
+        }
+    }
+
+    private fun loadReviews() {
+        viewModelScope.launch {
+            try {
+                val response = apiService.getReviews(appId)
+                _reviewSummary.value = response.querySummary
+                _reviews.value = response.reviews?.filter { !it.review.isNullOrBlank() } ?: emptyList()
+            } catch (_: Exception) { }
         }
     }
 
