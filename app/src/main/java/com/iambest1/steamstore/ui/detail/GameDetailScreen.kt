@@ -60,6 +60,7 @@ import com.iambest1.steamstore.ui.components.ErrorScreen
 import com.iambest1.steamstore.ui.components.LoadingScreen
 import com.iambest1.steamstore.ui.components.UiState
 import com.iambest1.steamstore.ui.theme.SteamButtonBlue
+import com.iambest1.steamstore.ui.theme.SteamCardBackground
 import com.iambest1.steamstore.ui.theme.SteamDarkBlue
 import com.iambest1.steamstore.ui.theme.SteamDarkNavy
 import com.iambest1.steamstore.ui.theme.SteamDiscountGreen
@@ -279,10 +280,116 @@ private fun GameDetailContent(
             }
 
             Spacer(modifier = Modifier.height(16.dp))
-            if (game.publishers.isNotEmpty()) InfoRow(label = "发行商", value = game.publishers.joinToString(", "))
-            if (game.releaseDate.isNotEmpty()) InfoRow(label = "发行日期", value = game.releaseDate)
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(text = game.shortDescription, color = SteamTextSecondary, fontSize = 14.sp, lineHeight = 20.sp)
+
+            // Genre tags
+            if (game.genres.isNotEmpty()) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    game.genres.take(5).forEach { genre ->
+                        Box(
+                            modifier = Modifier
+                                .background(SteamMediumBlue, RoundedCornerShape(12.dp))
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) { Text(genre, color = SteamLightBlue, fontSize = 12.sp) }
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
+            // Short description
+            if (game.shortDescription.isNotEmpty()) {
+                Text(text = game.shortDescription, color = SteamTextSecondary, fontSize = 14.sp, lineHeight = 20.sp)
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+
+            // Reviews & Metacritic
+            if (game.recommendationCount > 0 || game.metacriticScore > 0) {
+                DetailCard {
+                    if (game.recommendationCount > 0) {
+                        InfoRow(label = "用户评测", value = "${formatCount(game.recommendationCount)} 篇用户评测")
+                    }
+                    if (game.metacriticScore > 0) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
+                            Text("Metacritic：", color = SteamTextMuted, fontSize = 13.sp)
+                            Box(
+                                modifier = Modifier
+                                    .background(metacriticColor(game.metacriticScore), RoundedCornerShape(2.dp))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            ) { Text("${game.metacriticScore}", color = SteamTextPrimary, fontSize = 13.sp) }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
+            // Game info card
+            DetailCard {
+                if (game.type.isNotEmpty()) InfoRow(label = "类型", value = game.type)
+                if (game.developers.isNotEmpty()) InfoRow(label = "开发商", value = game.developers.joinToString(", "))
+                if (game.publishers.isNotEmpty()) InfoRow(label = "发行商", value = game.publishers.joinToString(", "))
+                if (game.releaseDate.isNotEmpty()) InfoRow(label = "发行日期", value = game.releaseDate)
+                if (game.platformWindows || game.platformMac || game.platformLinux) {
+                    val platforms = buildList {
+                        if (game.platformWindows) add("Windows")
+                        if (game.platformMac) add("macOS")
+                        if (game.platformLinux) add("Linux")
+                    }
+                    InfoRow(label = "支持平台", value = platforms.joinToString("、"))
+                }
+                if (game.achievementCount > 0) InfoRow(label = "Steam 成就", value = "${game.achievementCount} 项")
+                if (game.requiredAge > 0) InfoRow(label = "最低年龄", value = "${game.requiredAge}+")
+                if (game.website.isNotEmpty()) InfoRow(label = "官方网站", value = game.website)
+            }
+
+            // Categories/features
+            if (game.categories.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(12.dp))
+                DetailCard {
+                    Text("游戏特性", color = SteamTextPrimary, fontSize = 14.sp)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(game.categories.joinToString("、"), color = SteamTextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
+                }
+            }
+
+            // Detailed description
+            if (game.detailedDescription.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Text("关于这款游戏", color = SteamTextPrimary, fontSize = 16.sp)
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = stripHtmlBasic(game.detailedDescription),
+                    color = SteamTextSecondary, fontSize = 13.sp, lineHeight = 19.sp
+                )
+            }
+
+            // System requirements
+            if (game.pcRequirementsMin.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Text("系统需求", color = SteamTextPrimary, fontSize = 16.sp)
+                Spacer(modifier = Modifier.height(8.dp))
+                DetailCard {
+                    Text("最低配置", color = SteamTextPrimary, fontSize = 13.sp)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(game.pcRequirementsMin, color = SteamTextMuted, fontSize = 12.sp, lineHeight = 17.sp)
+                    if (game.pcRequirementsRec.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text("推荐配置", color = SteamTextPrimary, fontSize = 13.sp)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(game.pcRequirementsRec, color = SteamTextMuted, fontSize = 12.sp, lineHeight = 17.sp)
+                    }
+                }
+            }
+
+            // Supported languages
+            if (game.supportedLanguages.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(12.dp))
+                DetailCard {
+                    Text("支持的语言", color = SteamTextPrimary, fontSize = 13.sp)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(game.supportedLanguages, color = SteamTextMuted, fontSize = 12.sp, lineHeight = 17.sp)
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
         }
     }
 }
@@ -493,6 +600,42 @@ private fun PriceSection(game: GameInfo, modifier: Modifier = Modifier) {
 private fun InfoRow(label: String, value: String) {
     Row(modifier = Modifier.padding(vertical = 4.dp)) {
         Text(text = "$label：", color = SteamTextMuted, fontSize = 13.sp)
-        Text(text = value, color = SteamTextSecondary, fontSize = 13.sp)
+        Text(text = value, color = SteamTextSecondary, fontSize = 13.sp, modifier = Modifier.weight(1f))
     }
+}
+
+@Composable
+private fun DetailCard(content: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(4.dp))
+            .background(SteamCardBackground)
+            .padding(12.dp)
+    ) { content() }
+}
+
+private fun formatCount(count: Int): String = when {
+    count >= 10000 -> "%.1f万".format(count / 10000.0)
+    count >= 1000 -> "${count / 1000}千+"
+    else -> count.toString()
+}
+
+private fun metacriticColor(score: Int): Color = when {
+    score >= 75 -> Color(0xFF66CC33)
+    score >= 50 -> Color(0xFFFFCC33)
+    else -> Color(0xFFFF0000)
+}
+
+private fun stripHtmlBasic(html: String): String {
+    return html
+        .replace(Regex("<br\\s*/?>"), "\n")
+        .replace(Regex("<[^>]*>"), "")
+        .replace("&nbsp;", " ")
+        .replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace(Regex("\n{3,}"), "\n\n")
+        .trim()
 }

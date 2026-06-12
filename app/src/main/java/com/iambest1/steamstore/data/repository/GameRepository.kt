@@ -68,7 +68,27 @@ class GameRepository @Inject constructor(
             discountPercent = price?.discountPercent ?: 0,
             screenshots = data.screenshots?.map { it.pathFull } ?: emptyList(),
             publishers = data.publishers ?: emptyList(),
-            releaseDate = data.releaseDate?.date ?: ""
+            releaseDate = data.releaseDate?.date ?: "",
+            type = data.type ?: "",
+            detailedDescription = data.aboutTheGame ?: data.detailedDescription,
+            developers = data.developers ?: emptyList(),
+            genres = data.genres?.mapNotNull { it.description } ?: emptyList(),
+            categories = data.categories?.mapNotNull { it.description } ?: emptyList(),
+            supportedLanguages = stripHtml(data.supportedLanguages ?: ""),
+            website = data.website ?: "",
+            metacriticScore = data.metacritic?.score ?: 0,
+            recommendationCount = data.recommendations?.total ?: 0,
+            achievementCount = data.achievements?.total ?: 0,
+            pcRequirementsMin = stripHtml(data.pcRequirements?.minimum ?: ""),
+            pcRequirementsRec = stripHtml(data.pcRequirements?.recommended ?: ""),
+            platformWindows = data.platforms?.windows ?: false,
+            platformMac = data.platforms?.mac ?: false,
+            platformLinux = data.platforms?.linux ?: false,
+            requiredAge = data.requiredAge ?: 0
         )
+    }
+
+    private fun stripHtml(html: String): String {
+        return html.replace(Regex("<[^>]*>"), "").replace("&nbsp;", " ").replace("&amp;", "&").trim()
     }
 }
