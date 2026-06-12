@@ -79,6 +79,7 @@ fun GameDetailScreen(
     val uiState by viewModel.uiState.collectAsState()
     val isOwned by viewModel.isOwned.collectAsState()
     val isInCart by viewModel.isInCart.collectAsState()
+    val isActionProcessing by viewModel.isActionProcessing.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     var showRefundDialog by remember { mutableStateOf(false) }
 
@@ -111,6 +112,7 @@ fun GameDetailScreen(
                     game = state.data,
                     isOwned = isOwned,
                     isInCart = isInCart,
+                    isProcessing = isActionProcessing,
                     onAddToCart = viewModel::addToCart,
                     onAcquireFree = viewModel::acquireFreeGame,
                     onNavigateToCart = onNavigateToCart,
@@ -124,10 +126,8 @@ fun GameDetailScreen(
     if (showRefundDialog) {
         RefundBottomSheet(
             onDismiss = { showRefundDialog = false },
-            onSubmit = { reason ->
-                viewModel.requestRefund(reason)
-                showRefundDialog = false
-            },
+            onSubmit = { reason -> viewModel.requestRefund(reason) },
+            isProcessing = isActionProcessing,
             viewModel = viewModel,
             snackbarHostState = snackbarHostState
         )
@@ -139,6 +139,7 @@ private fun GameDetailContent(
     game: GameInfo,
     isOwned: Boolean,
     isInCart: Boolean,
+    isProcessing: Boolean,
     onAddToCart: () -> Unit,
     onAcquireFree: () -> Unit,
     onNavigateToCart: (() -> Unit)?,
@@ -166,6 +167,23 @@ private fun GameDetailContent(
 
             // Action buttons
             when {
+                isProcessing -> {
+                    Button(
+                        onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(4.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            disabledContainerColor = SteamMediumBlue, disabledContentColor = SteamTextPrimary
+                        )
+                    ) {
+                        androidx.compose.material3.CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            color = SteamTextPrimary,
+                            strokeWidth = 2.dp
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("处理中...")
+                    }
+                }
                 isOwned -> {
                     Button(
                         onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth(),
@@ -238,6 +256,7 @@ private val refundReasons = listOf(
 private fun RefundBottomSheet(
     onDismiss: () -> Unit,
     onSubmit: (String) -> Unit,
+    isProcessing: Boolean,
     viewModel: GameDetailViewModel,
     snackbarHostState: SnackbarHostState
 ) {
@@ -268,13 +287,25 @@ private fun RefundBottomSheet(
     }
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!isProcessing) onDismiss() },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = SteamDarkNavy
     ) {
         Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-            when (step) {
-                0 -> {
+            when {
+                isProcessing -> {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        androidx.compose.material3.CircularProgressIndicator(
+                            color = SteamLightBlue, strokeWidth = 3.dp
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text("正在处理退款申请...", color = SteamTextPrimary, fontSize = 16.sp)
+                    }
+                }
+                step == 0 -> {
                     Text("选择退款原因", color = SteamTextPrimary, fontSize = 18.sp)
                     Spacer(modifier = Modifier.height(16.dp))
                     refundReasons.forEach { reason ->
@@ -286,7 +317,7 @@ private fun RefundBottomSheet(
                         ) { Text(reason) }
                     }
                 }
-                1 -> {
+                step == 1 -> {
                     Text("确认退款", color = SteamTextPrimary, fontSize = 18.sp)
                     Spacer(modifier = Modifier.height(16.dp))
 

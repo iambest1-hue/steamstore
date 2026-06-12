@@ -9,6 +9,7 @@ import com.iambest1.steamstore.data.repository.CheckoutResult
 import com.iambest1.steamstore.data.repository.UserRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -43,6 +44,7 @@ class CheckoutViewModel @Inject constructor(
     fun confirmPurchase() {
         viewModelScope.launch {
             isProcessing.value = true
+            delay(2000)
             val userId = userRepository.currentUserId.first() ?: return@launch
             when (val result = cartRepository.checkout(userId)) {
                 is CheckoutResult.Success -> _checkoutEvent.emit(CheckoutEvent.Success(result.count, result.total))

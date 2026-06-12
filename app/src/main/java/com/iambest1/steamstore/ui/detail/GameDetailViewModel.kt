@@ -12,6 +12,7 @@ import com.iambest1.steamstore.data.repository.UserRepository
 import com.iambest1.steamstore.ui.components.UiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -54,6 +55,8 @@ class GameDetailViewModel @Inject constructor(
     private val _refundResult = MutableSharedFlow<RefundResult>()
     val refundResult: SharedFlow<RefundResult> = _refundResult
 
+    val isActionProcessing = MutableStateFlow(false)
+
     init {
         loadGameDetail()
     }
@@ -65,9 +68,12 @@ class GameDetailViewModel @Inject constructor(
     fun addToCart() {
         val game = (_uiState.value as? UiState.Success)?.data ?: return
         viewModelScope.launch {
+            isActionProcessing.value = true
+            delay(800)
             val userId = userRepository.currentUserId.first() ?: return@launch
             val price = extractPrice(game)
             cartRepository.addToCart(userId, game.appId, game.name, game.headerImage, price)
+            isActionProcessing.value = false
             _message.emit("${game.name} 已添加至购物车")
         }
     }
@@ -75,16 +81,22 @@ class GameDetailViewModel @Inject constructor(
     fun acquireFreeGame() {
         val game = (_uiState.value as? UiState.Success)?.data ?: return
         viewModelScope.launch {
+            isActionProcessing.value = true
+            delay(1000)
             val userId = userRepository.currentUserId.first() ?: return@launch
             libraryRepository.purchaseGame(userId, game.appId, game.name, game.headerImage, 0.0)
+            isActionProcessing.value = false
             _message.emit("${game.name} 已加入游戏库")
         }
     }
 
     fun requestRefund(reason: String) {
         viewModelScope.launch {
+            isActionProcessing.value = true
+            delay(1500)
             val userId = userRepository.currentUserId.first() ?: return@launch
             val result = libraryRepository.requestRefund(userId, appId, reason)
+            isActionProcessing.value = false
             _refundResult.emit(result)
         }
     }

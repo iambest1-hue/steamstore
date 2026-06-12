@@ -1,6 +1,7 @@
 package com.iambest1.steamstore.ui.cart
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,6 +20,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -91,13 +93,13 @@ fun CheckoutScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         containerColor = SteamDarkBlue
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp)
-        ) {
+        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp)
+            ) {
             // Order summary
             Text("订单摘要", color = SteamTextPrimary, fontSize = 18.sp)
             Spacer(modifier = Modifier.height(12.dp))
@@ -188,6 +190,22 @@ fun CheckoutScreen(
                 )
             ) {
                 Text(if (isProcessing) "处理中..." else "确认购买")
+            }
+        }
+
+            if (isProcessing) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.6f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator(color = SteamLightBlue, strokeWidth = 3.dp)
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text("正在处理您的订单...", color = SteamTextPrimary, fontSize = 16.sp)
+                    }
+                }
             }
         }
     }
