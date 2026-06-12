@@ -62,6 +62,7 @@ fun StoreScreen(
 ) {
     val homeData by viewModel.homeData.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
+    val isLoadingMore by viewModel.isLoadingMore.collectAsState()
     val error by viewModel.error.collectAsState()
 
     Box(
@@ -73,7 +74,8 @@ fun StoreScreen(
                     data = homeData!!,
                     onGameClick = onGameClick,
                     onSearchClick = onSearchClick,
-                    onViewMore = onViewMore
+                    onViewMore = onViewMore,
+                    isLoadingMore = isLoadingMore
                 )
             }
             isLoading -> LoadingScreen()
@@ -87,7 +89,8 @@ private fun StoreContent(
     data: com.iambest1.steamstore.data.repository.StoreHomeData,
     onGameClick: (Int) -> Unit,
     onSearchClick: () -> Unit,
-    onViewMore: (Int) -> Unit
+    onViewMore: (Int) -> Unit,
+    isLoadingMore: Boolean
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -126,6 +129,24 @@ private fun StoreContent(
                     onGameClick = onGameClick,
                     onViewMore = { onViewMore(index) }
                 )
+            }
+        }
+
+        if (isLoadingMore) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    androidx.compose.material3.CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        color = SteamLightBlue,
+                        strokeWidth = 2.dp
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text("正在加载更多...", color = SteamTextMuted, fontSize = 13.sp)
+                }
             }
         }
     }

@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.Calendar
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -43,6 +44,9 @@ class StoreRepository @Inject constructor(
 
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error
+
+    private val _isLoadingMore = MutableStateFlow(false)
+    val isLoadingMore: StateFlow<Boolean> = _isLoadingMore
 
     private val gameCache = mutableMapOf<Int, GameInfo>()
     private val gson = Gson()
@@ -98,39 +102,45 @@ class StoreRepository @Inject constructor(
     private suspend fun loadYearlyGames() {
         val currentData = _homeData.value ?: return
         val existingTitles = currentData.sections.map { it.title }.toSet()
+        val cal = Calendar.getInstance()
+        val currentYear = cal.get(Calendar.YEAR)
+        val currentMonth = cal.get(Calendar.MONTH) + 1
 
-        // 1. Current year monthly
-        for ((monthTitle, appIds) in GameIds.monthlyTopGames2025) {
-            if (monthTitle in existingTitles) continue
-            try {
-                val games = gameRepository.fetchGames(appIds)
-                if (games.isNotEmpty()) {
-                    val updated = _homeData.value ?: continue
-                    val newSections = updated.sections + StoreSection(monthTitle, games)
-                    _homeData.value = updated.copy(sections = newSections)
-                    cacheGames(games)
-                }
-                delay(1500)
-            } catch (_: Exception) { }
+        _isLoadingMore.value = true
+
+        // 1. Current year monthly (only months up to now)
+        val monthlyData = GameIds.monthlyTopGames[currentYear]
+        if (monthlyData != null) {
+            for (month in 1..currentMonth) {
+                val appIds = monthlyData[month] ?: continue
+                val title = "${currentYear}年${month}月热销"
+                if (title in existingTitles) continue
+                loadSection(title, appIds)
+            }
         }
 
-        // 2. Previous years
+        // 2. Previous 10 years
         for ((year, appIds) in GameIds.yearlyTopGames) {
+            if (year >= currentYear) continue
             val title = "${year} 年度热销"
             if (title in existingTitles) continue
-            try {
-                val games = gameRepository.fetchGames(appIds)
-                if (games.isNotEmpty()) {
-                    val updated = _homeData.value ?: continue
-                    val newSections = updated.sections + StoreSection(title, games)
-                    _homeData.value = updated.copy(sections = newSections)
-                    cacheGames(games)
-                }
-                delay(1500)
-            } catch (_: Exception) { }
+            loadSection(title, appIds)
         }
 
+        _isLoadingMore.value = false
         _homeData.value?.let { saveToFile(it) }
+    }
+
+    private suspend fun loadSection(title: String, appIds: List<Int>) {
+        try {
+            val games = gameRepository.fetchGames(appIds)
+            if (games.isNotEmpty()) {
+                val updated = _homeData.value ?: return
+                _homeData.value = updated.copy(sections = updated.sections + StoreSection(title, games))
+                cacheGames(games)
+            }
+            delay(1500)
+        } catch (_: Exception) { }
     }
 
     private suspend fun saveToFile(data: StoreHomeData) = withContext(Dispatchers.IO) {

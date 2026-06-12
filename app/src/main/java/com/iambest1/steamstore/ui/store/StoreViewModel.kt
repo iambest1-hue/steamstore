@@ -25,6 +25,9 @@ class StoreViewModel @Inject constructor(
     val error: StateFlow<String?> = storeRepository.error
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
+    val isLoadingMore: StateFlow<Boolean> = storeRepository.isLoadingMore
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
     init {
         loadStore()
     }
