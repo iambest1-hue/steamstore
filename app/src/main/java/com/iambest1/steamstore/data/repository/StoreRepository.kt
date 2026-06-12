@@ -1,13 +1,20 @@
 package com.iambest1.steamstore.data.repository
 
+import android.content.Context
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
 import com.iambest1.steamstore.data.api.SteamApiService
 import com.iambest1.steamstore.data.api.model.FeaturedGame
 import com.iambest1.steamstore.data.api.model.GameInfo
 import com.iambest1.steamstore.util.GameIds
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
+import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -23,6 +30,7 @@ data class StoreHomeData(
 
 @Singleton
 class StoreRepository @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val apiService: SteamApiService,
     private val gameRepository: GameRepository
 ) {
@@ -36,6 +44,8 @@ class StoreRepository @Inject constructor(
     val error: StateFlow<String?> = _error
 
     private val gameCache = mutableMapOf<Int, GameInfo>()
+    private val gson = Gson()
+    private val cacheFile get() = File(context.filesDir, "store_home_cache.json")
 
     fun getCachedGame(appId: Int): GameInfo? = gameCache[appId]
 
@@ -49,19 +59,29 @@ class StoreRepository @Inject constructor(
         _isLoading.value = true
         _error.value = null
 
-        val hardcodedGames = gameRepository.fetchGames(GameIds.allGameIds)
-        if (hardcodedGames.isNotEmpty()) {
-            cacheGames(hardcodedGames)
-            _homeData.value = buildFromHardcoded(hardcodedGames)
+        // 1. Try file cache first
+        val fileCached = loadFromFile()
+        if (fileCached != null) {
+            cacheGames(fileCached.bannerGames)
+            fileCached.sections.forEach { cacheGames(it.games) }
+            _homeData.value = fileCached
+        } else {
+            // 2. No file cache → hardcoded games
+            val hardcodedGames = gameRepository.fetchGames(GameIds.allGameIds)
+            if (hardcodedGames.isNotEmpty()) {
+                cacheGames(hardcodedGames)
+                _homeData.value = buildFromHardcoded(hardcodedGames)
+            }
         }
 
+        // 3. Fetch fresh data from network
         try {
-            val freshData = fetchFromStorePage()
-                ?: fetchFromApis()
+            val freshData = fetchFromStorePage() ?: fetchFromApis()
             if (freshData != null) {
                 cacheGames(freshData.bannerGames)
                 freshData.sections.forEach { cacheGames(it.games) }
                 _homeData.value = freshData
+                saveToFile(freshData)
             }
         } catch (_: Exception) {
             if (_homeData.value == null) {
@@ -69,6 +89,23 @@ class StoreRepository @Inject constructor(
             }
         }
         _isLoading.value = false
+    }
+
+    private suspend fun saveToFile(data: StoreHomeData) = withContext(Dispatchers.IO) {
+        try {
+            cacheFile.writeText(gson.toJson(data))
+        } catch (_: Exception) { }
+    }
+
+    private suspend fun loadFromFile(): StoreHomeData? = withContext(Dispatchers.IO) {
+        try {
+            if (!cacheFile.exists()) return@withContext null
+            val json = cacheFile.readText()
+            if (json.isBlank()) return@withContext null
+            val type = object : TypeToken<StoreHomeData>() {}.type
+            val data = gson.fromJson<StoreHomeData>(json, type)
+            if (data?.sections.isNullOrEmpty()) null else data
+        } catch (_: Exception) { null }
     }
 
     private fun buildFromHardcoded(games: List<GameInfo>): StoreHomeData {
