@@ -86,6 +86,7 @@ fun GameDetailScreen(
     val isActionProcessing by viewModel.isActionProcessing.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     var showRefundDialog by remember { mutableStateOf(false) }
+    var showWishlistRemoveDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.message.collect { snackbarHostState.showSnackbar(it) }
@@ -120,7 +121,10 @@ fun GameDetailScreen(
                     isProcessing = isActionProcessing,
                     onAddToCart = viewModel::addToCart,
                     onAcquireFree = viewModel::acquireFreeGame,
-                    onToggleWishlist = viewModel::toggleWishlist,
+                    onToggleWishlist = {
+                        if (isInWishlist) showWishlistRemoveDialog = true
+                        else viewModel.toggleWishlist()
+                    },
                     onNavigateToCart = onNavigateToCart,
                     onRefundClick = { showRefundDialog = true },
                     modifier = Modifier.padding(paddingValues)
@@ -138,6 +142,26 @@ fun GameDetailScreen(
             isProcessing = isActionProcessing,
             viewModel = viewModel,
             snackbarHostState = snackbarHostState
+        )
+    }
+
+    if (showWishlistRemoveDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showWishlistRemoveDialog = false },
+            containerColor = SteamDarkNavy,
+            title = { Text("移除心愿单", color = SteamTextPrimary) },
+            text = { Text("确定要将此游戏从心愿单中移除吗？", color = SteamTextMuted) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    viewModel.toggleWishlist()
+                    showWishlistRemoveDialog = false
+                }) { Text("确认移除", color = SteamButtonBlue) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { showWishlistRemoveDialog = false }) {
+                    Text("取消", color = SteamTextMuted)
+                }
+            }
         )
     }
 }

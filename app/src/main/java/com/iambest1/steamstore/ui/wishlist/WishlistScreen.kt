@@ -18,13 +18,18 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil3.compose.AsyncImage
 import com.iambest1.steamstore.data.local.WishlistEntity
+import com.iambest1.steamstore.ui.theme.SteamButtonBlue
 import com.iambest1.steamstore.ui.theme.SteamCardBackground
 import com.iambest1.steamstore.ui.theme.SteamDarkBlue
 import com.iambest1.steamstore.ui.theme.SteamTextMuted
@@ -46,6 +52,7 @@ fun WishlistScreen(
     viewModel: WishlistViewModel = hiltViewModel()
 ) {
     val wishlist by viewModel.wishlist.collectAsState()
+    var itemToRemove by remember { mutableStateOf<WishlistEntity?>(null) }
 
     Box(
         modifier = Modifier.fillMaxSize().background(SteamDarkBlue)
@@ -69,11 +76,31 @@ fun WishlistScreen(
                     WishlistItem(
                         item = item,
                         onClick = { onGameClick(item.appId) },
-                        onRemove = { viewModel.remove(item.appId) }
+                        onRemove = { itemToRemove = item }
                     )
                 }
             }
         }
+    }
+
+    itemToRemove?.let { item ->
+        AlertDialog(
+            onDismissRequest = { itemToRemove = null },
+            containerColor = SteamCardBackground,
+            title = { Text("移除心愿单", color = SteamTextPrimary) },
+            text = { Text("确定要将「${item.name}」从心愿单中移除吗？", color = SteamTextMuted) },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.remove(item.appId)
+                    itemToRemove = null
+                }) { Text("确认移除", color = SteamButtonBlue) }
+            },
+            dismissButton = {
+                TextButton(onClick = { itemToRemove = null }) {
+                    Text("取消", color = SteamTextMuted)
+                }
+            }
+        )
     }
 }
 
