@@ -2,6 +2,7 @@ package com.iambest1.steamstore.data.repository
 
 import com.iambest1.steamstore.data.api.SteamApiService
 import com.iambest1.steamstore.data.api.model.AppDetailData
+import com.iambest1.steamstore.data.api.model.EditionInfo
 import com.iambest1.steamstore.data.api.model.GameInfo
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -84,7 +85,21 @@ class GameRepository @Inject constructor(
             platformWindows = data.platforms?.windows ?: false,
             platformMac = data.platforms?.mac ?: false,
             platformLinux = data.platforms?.linux ?: false,
-            requiredAge = data.requiredAge ?: 0
+            requiredAge = data.requiredAge ?: 0,
+            editions = data.packageGroups?.flatMap { group ->
+                group.subs?.map { sub ->
+                    EditionInfo(
+                        packageId = sub.packageId ?: 0,
+                        name = sub.optionText ?: "",
+                        priceFormatted = if ((sub.priceInCentsWithDiscount ?: 0) > 0)
+                            "¥ %.2f".format((sub.priceInCentsWithDiscount ?: 0) / 100.0) else "免费",
+                        priceInCents = sub.priceInCentsWithDiscount ?: 0,
+                        discountText = sub.percentSavingsText ?: "",
+                        discountPercent = sub.percentSavings ?: 0
+                    )
+                } ?: emptyList()
+            } ?: emptyList(),
+            dlcIds = data.dlc ?: emptyList()
         )
     }
 

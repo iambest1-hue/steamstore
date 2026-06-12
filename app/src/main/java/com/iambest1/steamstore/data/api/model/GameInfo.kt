@@ -28,5 +28,16 @@ data class GameInfo(
     val platformWindows: Boolean = false,
     val platformMac: Boolean = false,
     val platformLinux: Boolean = false,
-    val requiredAge: Int = 0
+    val requiredAge: Int = 0,
+    val editions: List<EditionInfo> = emptyList(),
+    val dlcIds: List<Int> = emptyList()
+)
+
+data class EditionInfo(
+    val packageId: Int,
+    val name: String,
+    val priceFormatted: String,
+    val priceInCents: Int,
+    val discountText: String,
+    val discountPercent: Int
 )

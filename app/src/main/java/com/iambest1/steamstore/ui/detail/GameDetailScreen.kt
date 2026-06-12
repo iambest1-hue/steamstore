@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil3.compose.AsyncImage
+import com.iambest1.steamstore.data.api.model.EditionInfo
 import com.iambest1.steamstore.data.api.model.GameInfo
 import com.iambest1.steamstore.data.api.model.Review
 import com.iambest1.steamstore.data.api.model.ReviewSummary
@@ -127,6 +128,7 @@ fun GameDetailScreen(
                     isInWishlist = isInWishlist,
                     isProcessing = isActionProcessing,
                     onAddToCart = viewModel::addToCart,
+                    onAddEditionToCart = viewModel::addEditionToCart,
                     onAcquireFree = viewModel::acquireFreeGame,
                     onToggleWishlist = {
                         if (isInWishlist) showWishlistRemoveDialog = true
@@ -184,6 +186,7 @@ private fun GameDetailContent(
     isInWishlist: Boolean,
     isProcessing: Boolean,
     onAddToCart: () -> Unit,
+    onAddEditionToCart: (EditionInfo) -> Unit,
     onAcquireFree: () -> Unit,
     onToggleWishlist: () -> Unit,
     onNavigateToCart: (() -> Unit)?,
@@ -210,6 +213,21 @@ private fun GameDetailContent(
             Text(text = game.name, color = SteamTextPrimary, fontSize = 22.sp)
             Spacer(modifier = Modifier.height(12.dp))
             PriceSection(game = game)
+
+            // Editions / Packages
+            if (game.editions.isNotEmpty() && !isOwned) {
+                Spacer(modifier = Modifier.height(12.dp))
+                game.editions.forEach { edition ->
+                    EditionCard(
+                        edition = edition,
+                        isInCart = isInCart,
+                        isProcessing = isProcessing,
+                        onAddToCart = { onAddEditionToCart(edition) }
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                }
+            }
+
             Spacer(modifier = Modifier.height(12.dp))
 
             // Action buttons
@@ -404,6 +422,16 @@ private fun GameDetailContent(
                             Text(translated, color = SteamTextSecondary, fontSize = 13.sp)
                         }
                     }
+                }
+            }
+
+            // DLC
+            if (game.dlcIds.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(12.dp))
+                DetailCard {
+                    Text("可下载内容（${game.dlcIds.size} 个 DLC）", color = SteamTextPrimary, fontSize = 14.sp)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text("进入各 DLC 页面查看详情和价格", color = SteamTextMuted, fontSize = 12.sp)
                 }
             }
 
@@ -877,5 +905,50 @@ private fun CollapsibleSection(
             Spacer(modifier = Modifier.height(8.dp))
             content()
         }
+    }
+}
+
+@Composable
+private fun EditionCard(
+    edition: EditionInfo,
+    isInCart: Boolean,
+    isProcessing: Boolean,
+    onAddToCart: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(4.dp))
+            .background(SteamCardBackground)
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(edition.name, color = SteamTextPrimary, fontSize = 13.sp, maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            if (edition.discountPercent > 0) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .background(SteamDiscountGreen, RoundedCornerShape(2.dp))
+                            .padding(horizontal = 4.dp, vertical = 1.dp)
+                    ) { Text(edition.discountText, color = SteamDiscountText, fontSize = 11.sp) }
+                }
+            }
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(edition.priceFormatted, color = SteamTextPrimary, fontSize = 14.sp)
+        Spacer(modifier = Modifier.width(8.dp))
+        Button(
+            onClick = onAddToCart,
+            enabled = !isInCart && !isProcessing,
+            shape = RoundedCornerShape(4.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = SteamButtonBlue, contentColor = SteamTextPrimary,
+                disabledContainerColor = SteamMediumBlue, disabledContentColor = SteamTextMuted
+            ),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.height(32.dp)
+        ) { Text(if (isInCart) "已加入" else "加入购物车", fontSize = 11.sp) }
     }
 }

@@ -32,7 +32,9 @@ data class AppDetailData(
     val publishers: List<String>?,
     @SerializedName("release_date") val releaseDate: ReleaseDate?,
     @SerializedName("pc_requirements") val pcRequirements: Requirements?,
-    @SerializedName("content_descriptors") val contentDescriptors: ContentDescriptors?
+    @SerializedName("content_descriptors") val contentDescriptors: ContentDescriptors?,
+    val dlc: List<Int>?,
+    @SerializedName("package_groups") val packageGroups: List<PackageGroup>?
 )
 
 data class PriceOverview(
@@ -111,4 +113,22 @@ data class Requirements(
 data class ContentDescriptors(
     val ids: List<Int>?,
     val notes: String?
+)
+
+data class PackageGroup(
+    val name: String?,
+    val title: String?,
+    val description: String?,
+    @SerializedName("selection_text") val selectionText: String?,
+    val subs: List<PackageSub>?
+)
+
+data class PackageSub(
+    @SerializedName("packageid") val packageId: Int?,
+    @SerializedName("percent_savings_text") val percentSavingsText: String?,
+    @SerializedName("percent_savings") val percentSavings: Int?,
+    @SerializedName("option_text") val optionText: String?,
+    @SerializedName("option_description") val optionDescription: String?,
+    @SerializedName("is_free_license") val isFreeLicense: Boolean?,
+    @SerializedName("price_in_cents_with_discount") val priceInCentsWithDiscount: Int?
 )

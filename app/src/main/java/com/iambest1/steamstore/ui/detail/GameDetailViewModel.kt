@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.iambest1.steamstore.data.api.SteamApiService
+import com.iambest1.steamstore.data.api.model.EditionInfo
 import com.iambest1.steamstore.data.api.model.GameInfo
 import com.iambest1.steamstore.data.api.model.Review
 import com.iambest1.steamstore.data.api.model.ReviewSummary
@@ -98,6 +99,19 @@ class GameDetailViewModel @Inject constructor(
             cartRepository.addToCart(userId, game.appId, game.name, game.headerImage, price)
             isActionProcessing.value = false
             _message.emit("${game.name} 已添加至购物车")
+        }
+    }
+
+    fun addEditionToCart(edition: EditionInfo) {
+        val game = (_uiState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            isActionProcessing.value = true
+            delay(800)
+            val userId = userRepository.currentUserId.first() ?: return@launch
+            val price = edition.priceInCents / 100.0
+            cartRepository.addToCart(userId, game.appId, edition.name, game.headerImage, price)
+            isActionProcessing.value = false
+            _message.emit("已添加至购物车")
         }
     }
 
