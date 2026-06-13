@@ -6,6 +6,9 @@ import androidx.lifecycle.viewModelScope
 import com.iambest1.steamstore.data.api.SteamApiService
 import com.iambest1.steamstore.data.api.model.EditionInfo
 import com.iambest1.steamstore.data.api.model.GameInfo
+import com.iambest1.steamstore.data.api.model.NewsResponse
+import com.iambest1.steamstore.data.api.model.PlayerCountResponse
+import com.iambest1.steamstore.data.api.model.SteamNewsItem
 import com.iambest1.steamstore.data.api.model.Review
 import com.iambest1.steamstore.data.api.model.ReviewSummary
 import com.iambest1.steamstore.data.repository.CartRepository
@@ -16,6 +19,7 @@ import com.iambest1.steamstore.data.repository.StoreRepository
 import com.iambest1.steamstore.data.repository.UserRepository
 import com.iambest1.steamstore.data.repository.WishlistRepository
 import com.iambest1.steamstore.ui.components.UiState
+import com.google.gson.Gson
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -29,7 +33,11 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 
 @HiltViewModel
 class GameDetailViewModel @Inject constructor(
@@ -40,7 +48,8 @@ class GameDetailViewModel @Inject constructor(
     private val userRepository: UserRepository,
     private val wishlistRepository: WishlistRepository,
     private val storeRepository: StoreRepository,
-    private val apiService: SteamApiService
+    private val apiService: SteamApiService,
+    private val okHttpClient: OkHttpClient
 ) : ViewModel() {
 
     private val appId: Int = savedStateHandle["appId"] ?: 0
@@ -83,10 +92,17 @@ class GameDetailViewModel @Inject constructor(
     private val _userTags = MutableStateFlow<List<String>>(emptyList())
     val userTags: StateFlow<List<String>> = _userTags
 
+    private val _newsItems = MutableStateFlow<List<SteamNewsItem>>(emptyList())
+    val newsItems: StateFlow<List<SteamNewsItem>> = _newsItems
+
+    private val _playerCount = MutableStateFlow(0)
+    val playerCount: StateFlow<Int> = _playerCount
+
     init {
         loadGameDetail()
         loadReviews()
         loadUserTags()
+        loadNewsAndPlayers()
     }
 
     fun retry() {
@@ -168,6 +184,30 @@ class GameDetailViewModel @Inject constructor(
             try {
                 val response = apiService.getReviews(appId, filter = "all")
                 _helpfulReviews.value = response.reviews?.filter { !it.review.isNullOrBlank() } ?: emptyList()
+            } catch (_: Exception) { }
+        }
+    }
+
+    private fun loadNewsAndPlayers() {
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val newsBody = okHttpClient.newCall(
+                        Request.Builder().url("https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=$appId&count=10&maxlength=300&format=json").build()
+                    ).execute().body?.string() ?: ""
+                    val news = try { Gson().fromJson(newsBody, NewsResponse::class.java)?.appnews?.newsitems } catch (_: Exception) { null }
+                    _newsItems.value = news?.filter { !it.title.isNullOrBlank() } ?: emptyList()
+                }
+            } catch (_: Exception) { }
+
+            try {
+                withContext(Dispatchers.IO) {
+                    val body = okHttpClient.newCall(
+                        Request.Builder().url("https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=$appId").build()
+                    ).execute().body?.string() ?: ""
+                    val count = try { Gson().fromJson(body, PlayerCountResponse::class.java)?.response?.playerCount } catch (_: Exception) { null }
+                    _playerCount.value = count ?: 0
+                }
             } catch (_: Exception) { }
         }
     }

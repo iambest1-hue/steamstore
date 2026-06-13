@@ -59,6 +59,7 @@ import com.iambest1.steamstore.data.api.model.EditionInfo
 import com.iambest1.steamstore.data.api.model.GameInfo
 import com.iambest1.steamstore.data.api.model.Review
 import com.iambest1.steamstore.data.api.model.ReviewSummary
+import com.iambest1.steamstore.data.api.model.SteamNewsItem
 import com.iambest1.steamstore.data.repository.RefundResult
 import com.iambest1.steamstore.ui.components.ErrorScreen
 import com.iambest1.steamstore.ui.components.LoadingScreen
@@ -93,6 +94,8 @@ fun GameDetailScreen(
     val reviews by viewModel.reviews.collectAsState()
     val helpfulReviews by viewModel.helpfulReviews.collectAsState()
     val userTags by viewModel.userTags.collectAsState()
+    val playerCount by viewModel.playerCount.collectAsState()
+    val newsItems by viewModel.newsItems.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     var showRefundDialog by remember { mutableStateOf(false) }
     var showWishlistRemoveDialog by remember { mutableStateOf(false) }
@@ -140,6 +143,8 @@ fun GameDetailScreen(
                     helpfulReviews = helpfulReviews,
                     reviews = reviews,
                     userTags = userTags,
+                    playerCount = playerCount,
+                    newsItems = newsItems,
                     modifier = Modifier.padding(paddingValues)
                 )
             }
@@ -195,6 +200,8 @@ private fun GameDetailContent(
     helpfulReviews: List<Review>,
     reviews: List<Review>,
     userTags: List<String>,
+    playerCount: Int,
+    newsItems: List<SteamNewsItem>,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -221,6 +228,24 @@ private fun GameDetailContent(
             if (game.shortDescription.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(text = game.shortDescription, color = SteamTextSecondary, fontSize = 14.sp, lineHeight = 20.sp)
+            }
+
+            // Player count
+            if (playerCount > 0) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(SteamCardBackground)
+                        .padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("👥", fontSize = 16.sp)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("当前在线", color = SteamTextMuted, fontSize = 13.sp)
+                    Spacer(modifier = Modifier.weight(1f))
+                    Text(formatPlayerCount(playerCount), color = SteamTextPrimary, fontSize = 15.sp)
+                }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -401,6 +426,17 @@ private fun GameDetailContent(
                 reviews.take(10).forEach { review ->
                     ReviewCard(review = review)
                     Spacer(modifier = Modifier.height(8.dp))
+                }
+            }
+
+            // News
+            if (newsItems.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Text("新闻与公告", color = SteamTextPrimary, fontSize = 16.sp)
+                Spacer(modifier = Modifier.height(8.dp))
+                newsItems.take(5).forEach { news ->
+                    NewsCard(news = news)
+                    Spacer(modifier = Modifier.height(6.dp))
                 }
             }
 
@@ -982,4 +1018,37 @@ private fun EditionCard(
             )
         ) { Text(if (isInCart) "已在购物车中" else "添加至购物车") }
     }
+}
+
+@Composable
+private fun NewsCard(news: SteamNewsItem) {
+    Column(
+        modifier = Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(4.dp))
+            .background(SteamCardBackground)
+            .padding(12.dp)
+    ) {
+        Text(news.title ?: "", color = SteamTextPrimary, fontSize = 13.sp)
+        if (!news.contents.isNullOrBlank()) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                stripHtmlBasic(news.contents).take(150),
+                color = SteamTextMuted, fontSize = 12.sp,
+                maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+            )
+        }
+        val ts = news.date
+        if (ts != null && ts > 0) {
+            Spacer(modifier = Modifier.height(4.dp))
+            val date = java.text.SimpleDateFormat("yyyy年M月d日", java.util.Locale.CHINA)
+                .format(java.util.Date(ts * 1000L))
+            Text(date, color = SteamTextMuted, fontSize = 11.sp)
+        }
+    }
+}
+
+private fun formatPlayerCount(count: Int): String = when {
+    count >= 10000 -> "%.1f 万".format(count / 10000.0)
+    else -> count.toString()
 }
