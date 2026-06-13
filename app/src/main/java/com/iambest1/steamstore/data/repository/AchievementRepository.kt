@@ -31,6 +31,21 @@ class AchievementRepository @Inject constructor(
     suspend fun initAndUpdateAchievements(userId: Long, appId: Int) {
         if (achievementDao.getCount(userId, appId) == 0) {
             fetchAndInitAchievements(userId, appId)
+        } else {
+            // Refresh display names on existing achievements
+            val highlighted = fetchHighlighted(appId)
+            if (highlighted.isNotEmpty()) {
+                // Re-insert to refresh names via REPLACE strategy
+                val existing = achievementDao.getAllAchievements(userId, appId)
+                val updated = existing.map { old ->
+                    val hl = highlighted[old.name]
+                    old.copy(
+                        displayName = hl?.second ?: formatAchievementName(old.name),
+                        iconUrl = hl?.first ?: old.iconUrl
+                    )
+                }
+                achievementDao.insertAll(updated)
+            }
         }
         val game = ownedGameDao.getOwnedGame(userId, appId) ?: return
         tryUnlockAchievements(userId, appId, game.playTimeMinutes)
@@ -61,8 +76,8 @@ class AchievementRepository @Inject constructor(
                 userId = userId,
                 appId = appId,
                 name = ga.name,
-                displayName = hl?.first ?: ga.name,
-                iconUrl = hl?.second ?: "",
+                displayName = hl?.second ?: formatAchievementName(ga.name),
+                iconUrl = hl?.first ?: "",
                 globalPercent = ga.percent
             )
         }
@@ -84,8 +99,28 @@ class AchievementRepository @Inject constructor(
             val response = apiService.getAppDetail(appId)
             val data = response[appId.toString()]?.data ?: return emptyMap()
             data.achievements?.highlighted?.associate {
-                (it.name ?: "") to Pair(it.name ?: "", it.path ?: "")
+                (it.name ?: "") to Pair(it.path ?: "", it.name ?: "")
             } ?: emptyMap()
         } catch (_: Exception) { emptyMap() }
+    }
+
+    companion object {
+        fun formatAchievementName(name: String): String {
+            // Pure numbers like "1", "2", "3"
+            if (name.matches(Regex("^\\d+$"))) return "成就 $name"
+
+            // Patterns like NEW_ACHIEVEMENT_1_0 or ACHIEVEMENT_10
+            val numMatch = Regex("""(\d+)(?:_\d+)?$""").find(name)
+            if (numMatch != null && name.contains(Regex("""^(NEW_)?ACHIEVEMENT""", RegexOption.IGNORE_CASE))) {
+                return "成就 ${numMatch.groupValues[0].replace("_", ".")}"
+            }
+
+            // Patterns like FEAT_SURVIVE or ACH_WIN_ONE_GAME
+            val cleaned = name
+                .replace(Regex("^(NEW_|ACH_|FEAT_|TF_)"), "")
+                .split("_")
+                .joinToString(" ") { it.lowercase().replaceFirstChar { c -> c.uppercase() } }
+            return if (cleaned.isNotBlank()) cleaned else name
+        }
     }
 }
