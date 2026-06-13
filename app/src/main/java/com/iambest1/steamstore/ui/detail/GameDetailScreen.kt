@@ -432,11 +432,11 @@ private fun GameDetailContent(
             // News
             if (newsItems.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(12.dp))
-                Text("新闻与公告", color = SteamTextPrimary, fontSize = 16.sp)
-                Spacer(modifier = Modifier.height(8.dp))
-                newsItems.take(5).forEach { news ->
-                    NewsCard(news = news)
-                    Spacer(modifier = Modifier.height(6.dp))
+                CollapsibleSection("新闻与公告（${newsItems.size}）") {
+                    newsItems.take(5).forEach { news ->
+                        NewsCard(news = news)
+                        Spacer(modifier = Modifier.height(6.dp))
+                    }
                 }
             }
 
