@@ -1,8 +1,5 @@
 package com.iambest1.steamstore.data.repository
 
-import com.google.gson.Gson
-import com.iambest1.steamstore.data.api.SteamApiService
-import com.iambest1.steamstore.data.api.model.GlobalAchievementResponse
 import com.iambest1.steamstore.data.local.AchievementDao
 import com.iambest1.steamstore.data.local.AchievementEntity
 import com.iambest1.steamstore.data.local.OwnedGameDao
@@ -15,15 +12,20 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.random.Random
 
+data class AchievementData(
+    val name: String,
+    val displayName: String,
+    val description: String,
+    val iconUrl: String,
+    val globalPercent: Double
+)
+
 @Singleton
 class AchievementRepository @Inject constructor(
     private val achievementDao: AchievementDao,
     private val ownedGameDao: OwnedGameDao,
-    private val apiService: SteamApiService,
     private val okHttpClient: OkHttpClient
 ) {
-    private val gson = Gson()
-
     fun getAchievements(userId: Long, appId: Int): Flow<List<AchievementEntity>> {
         return achievementDao.getAchievements(userId, appId)
     }
@@ -31,21 +33,6 @@ class AchievementRepository @Inject constructor(
     suspend fun initAndUpdateAchievements(userId: Long, appId: Int) {
         if (achievementDao.getCount(userId, appId) == 0) {
             fetchAndInitAchievements(userId, appId)
-        } else {
-            // Refresh display names on existing achievements
-            val highlighted = fetchHighlighted(appId)
-            if (highlighted.isNotEmpty()) {
-                // Re-insert to refresh names via REPLACE strategy
-                val existing = achievementDao.getAllAchievements(userId, appId)
-                val updated = existing.map { old ->
-                    val hl = highlighted[old.name]
-                    old.copy(
-                        displayName = hl?.second ?: formatAchievementName(old.name),
-                        iconUrl = hl?.first ?: old.iconUrl
-                    )
-                }
-                achievementDao.insertAll(updated)
-            }
         }
         val game = ownedGameDao.getOwnedGame(userId, appId) ?: return
         tryUnlockAchievements(userId, appId, game.playTimeMinutes)
@@ -65,57 +52,67 @@ class AchievementRepository @Inject constructor(
     }
 
     private suspend fun fetchAndInitAchievements(userId: Long, appId: Int) {
-        val globalList = fetchGlobalAchievements(appId)
-        if (globalList.isEmpty()) return
+        val achievements = fetchCommunityAchievements(appId)
+        if (achievements.isEmpty()) return
 
-        val highlighted = fetchHighlighted(appId)
-
-        val entities = globalList.map { ga ->
-            val hl = highlighted[ga.name]
+        val entities = achievements.map { data ->
             AchievementEntity(
-                userId = userId,
-                appId = appId,
-                name = ga.name,
-                displayName = hl?.second ?: formatAchievementName(ga.name),
-                iconUrl = hl?.first ?: "",
-                globalPercent = ga.percent
+                userId = userId, appId = appId,
+                name = data.name,
+                displayName = data.displayName.ifBlank { formatAchievementName(data.name) },
+                description = data.description,
+                iconUrl = data.iconUrl,
+                globalPercent = data.globalPercent
             )
         }
         achievementDao.insertAll(entities)
     }
 
-    private suspend fun fetchGlobalAchievements(appId: Int) = withContext(Dispatchers.IO) {
+    private suspend fun fetchCommunityAchievements(appId: Int) = withContext(Dispatchers.IO) {
+        val list = mutableListOf<AchievementData>()
         try {
-            val url = "https://api.steampowered.com/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/?gameid=$appId"
-            val request = Request.Builder().url(url).build()
-            val body = okHttpClient.newCall(request).execute().body?.string() ?: return@withContext emptyList()
-            gson.fromJson(body, GlobalAchievementResponse::class.java)
-                ?.achievementpercentages?.achievements ?: emptyList()
-        } catch (_: Exception) { emptyList() }
+            val url = "https://steamcommunity.com/stats/$appId/achievements/?l=schinese"
+            val request = Request.Builder().url(url).header("User-Agent", "Mozilla/5.0").build()
+            val html = okHttpClient.newCall(request).execute().body?.string() ?: ""
+
+            // Split into achieveRow blocks
+            val rows = html.split("<div class=\"achieveRow\">").drop(1)
+            for (row in rows) {
+                val endIdx = row.indexOf("<div class=\"rule\"")
+                val block = if (endIdx > 0) row.substring(0, endIdx) else row
+
+                val displayName = extractBetween(block, "<h3>", "</h3>").trim()
+                val description = extractBetween(block, "<h5>", "</h5>").trim()
+                val iconUrl = extractBetween(block, "<img src=\"", "\"")
+                val pctText = extractBetween(block, "achievePercent\">", "</div>").trim()
+                val globalPercent = pctText.replace(Regex("[^0-9.]"), "").toDoubleOrNull() ?: 0.0
+
+                val internalName = displayName
+                    .uppercase().replace(" ", "_").replace("[^A-Z0-9_]".toRegex(), "")
+
+                if (displayName.isNotBlank()) {
+                    list.add(AchievementData(internalName, displayName, description, iconUrl, globalPercent))
+                }
+            }
+        } catch (_: Exception) { }
+        list
     }
 
-    private suspend fun fetchHighlighted(appId: Int): Map<String, Pair<String, String>> {
-        return try {
-            val response = apiService.getAppDetail(appId)
-            val data = response[appId.toString()]?.data ?: return emptyMap()
-            data.achievements?.highlighted?.associate {
-                (it.name ?: "") to Pair(it.path ?: "", it.name ?: "")
-            } ?: emptyMap()
-        } catch (_: Exception) { emptyMap() }
+    private fun extractBetween(text: String, start: String, end: String): String {
+        val startIdx = text.indexOf(start)
+        if (startIdx == -1) return ""
+        val contentStart = startIdx + start.length
+        val endIdx = text.indexOf(end, contentStart)
+        return if (endIdx == -1) text.substring(contentStart) else text.substring(contentStart, endIdx)
     }
 
     companion object {
         fun formatAchievementName(name: String): String {
-            // Pure numbers like "1", "2", "3"
             if (name.matches(Regex("^\\d+$"))) return "成就 $name"
-
-            // Patterns like NEW_ACHIEVEMENT_1_0 or ACHIEVEMENT_10
             val numMatch = Regex("""(\d+)(?:_\d+)?$""").find(name)
             if (numMatch != null && name.contains(Regex("""^(NEW_)?ACHIEVEMENT""", RegexOption.IGNORE_CASE))) {
                 return "成就 ${numMatch.groupValues[0].replace("_", ".")}"
             }
-
-            // Patterns like FEAT_SURVIVE or ACH_WIN_ONE_GAME
             val cleaned = name
                 .replace(Regex("^(NEW_|ACH_|FEAT_|TF_)"), "")
                 .split("_")

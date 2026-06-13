@@ -8,6 +8,7 @@ data class AchievementEntity(
     val appId: Int,
     val name: String,
     val displayName: String = "",
+    val description: String = "",
     val iconUrl: String = "",
     val globalPercent: Double = 0.0,
     val unlocked: Boolean = false,

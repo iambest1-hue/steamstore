@@ -210,6 +210,15 @@ private fun AchievementItem(achievement: AchievementEntity) {
                 color = if (achievement.unlocked) SteamTextPrimary else SteamTextMuted,
                 fontSize = 13.sp
             )
+            if (achievement.description.isNotEmpty()) {
+                Text(
+                    achievement.description,
+                    color = SteamTextMuted,
+                    fontSize = 11.sp,
+                    maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
+            }
             Text(
                 "全球 %.1f%% 的玩家已解锁".format(achievement.globalPercent),
                 color = SteamTextMuted,
