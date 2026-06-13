@@ -94,6 +94,7 @@ fun GameDetailScreen(
     val reviews by viewModel.reviews.collectAsState()
     val helpfulReviews by viewModel.helpfulReviews.collectAsState()
     val userTags by viewModel.userTags.collectAsState()
+    val ownedEditionIds by viewModel.ownedEditionIds.collectAsState()
     val playerCount by viewModel.playerCount.collectAsState()
     val newsItems by viewModel.newsItems.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -145,6 +146,7 @@ fun GameDetailScreen(
                     userTags = userTags,
                     playerCount = playerCount,
                     newsItems = newsItems,
+                    ownedEditionIds = ownedEditionIds,
                     modifier = Modifier.padding(paddingValues)
                 )
             }
@@ -202,6 +204,7 @@ private fun GameDetailContent(
     userTags: List<String>,
     playerCount: Int,
     newsItems: List<SteamNewsItem>,
+    ownedEditionIds: Set<Int>,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -362,14 +365,14 @@ private fun GameDetailContent(
             }
 
             // 6. Editions / Packages
-            if (game.editions.isNotEmpty() && !isOwned && !game.comingSoon) {
+            if (game.editions.isNotEmpty() && !game.comingSoon) {
                 Spacer(modifier = Modifier.height(16.dp))
                 Text("购买选项", color = SteamTextPrimary, fontSize = 16.sp)
                 Spacer(modifier = Modifier.height(8.dp))
                 game.editions.forEach { edition ->
                     EditionCard(
                         edition = edition,
-                        isInCart = isInCart,
+                        isOwned = edition.packageId in ownedEditionIds,
                         isProcessing = isProcessing,
                         onAddToCart = { onAddEditionToCart(edition) }
                     )
@@ -966,7 +969,7 @@ private fun CollapsibleSection(
 @Composable
 private fun EditionCard(
     edition: EditionInfo,
-    isInCart: Boolean,
+    isOwned: Boolean,
     isProcessing: Boolean,
     onAddToCart: () -> Unit
 ) {
@@ -1005,14 +1008,14 @@ private fun EditionCard(
 
         Button(
             onClick = onAddToCart,
-            enabled = !isInCart && !isProcessing,
+            enabled = !isOwned && !isProcessing,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(4.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = SteamButtonBlue, contentColor = SteamTextPrimary,
                 disabledContainerColor = SteamMediumBlue, disabledContentColor = SteamTextMuted
             )
-        ) { Text(if (isInCart) "已在购物车中" else "添加至购物车") }
+        ) { Text(if (isOwned) "已在库中" else "添加至购物车") }
     }
 }
 

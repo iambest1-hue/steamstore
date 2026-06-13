@@ -23,6 +23,10 @@ class LibraryRepository @Inject constructor(
         return ownedGameDao.getGamesByUserOnce(userId)
     }
 
+    suspend fun isEditionOwned(userId: Long, appId: Int, packageId: Int): Boolean {
+        return ownedGameDao.isEditionOwned(userId, appId, packageId)
+    }
+
     fun isOwnedFlow(userId: Long, appId: Int): Flow<Boolean> {
         return ownedGameDao.isOwnedFlow(userId, appId)
     }

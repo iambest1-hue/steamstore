@@ -20,6 +20,9 @@ interface OwnedGameDao {
     @Query("SELECT EXISTS(SELECT 1 FROM owned_games WHERE userId = :userId AND appId = :appId)")
     suspend fun isOwned(userId: Long, appId: Int): Boolean
 
+    @Query("SELECT EXISTS(SELECT 1 FROM owned_games WHERE userId = :userId AND appId = :appId AND packageId = :packageId)")
+    suspend fun isEditionOwned(userId: Long, appId: Int, packageId: Int): Boolean
+
     @Query("SELECT EXISTS(SELECT 1 FROM owned_games WHERE userId = :userId AND appId = :appId)")
     fun isOwnedFlow(userId: Long, appId: Int): Flow<Boolean>
 

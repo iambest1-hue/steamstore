@@ -8,6 +8,7 @@ data class OwnedGameEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val userId: Long,
     val appId: Int,
+    val packageId: Int = 0,
     val name: String,
     val headerImage: String,
     val pricePaid: Double,

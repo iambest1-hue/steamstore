@@ -26,8 +26,8 @@ class CartRepository @Inject constructor(
 
     fun getCartCount(userId: Long): Flow<Int> = cartDao.getCartCount(userId)
 
-    suspend fun addToCart(userId: Long, appId: Int, name: String, headerImage: String, price: Double) {
-        cartDao.insert(CartEntity(userId = userId, appId = appId, name = name, headerImage = headerImage, price = price))
+    suspend fun addToCart(userId: Long, appId: Int, name: String, headerImage: String, price: Double, packageId: Int = 0) {
+        cartDao.insert(CartEntity(userId = userId, appId = appId, packageId = packageId, name = name, headerImage = headerImage, price = price))
     }
 
     suspend fun removeFromCart(userId: Long, appId: Int) {
@@ -49,8 +49,8 @@ class CartRepository @Inject constructor(
         items.forEach { item ->
             ownedGameDao.insert(
                 OwnedGameEntity(
-                    userId = userId, appId = item.appId, name = item.name,
-                    headerImage = item.headerImage, pricePaid = item.price
+                    userId = userId, appId = item.appId, packageId = item.packageId,
+                    name = item.name, headerImage = item.headerImage, pricePaid = item.price
                 )
             )
             transactionDao.insert(

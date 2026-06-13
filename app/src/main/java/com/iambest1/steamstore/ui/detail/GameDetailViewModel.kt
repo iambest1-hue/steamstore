@@ -92,6 +92,9 @@ class GameDetailViewModel @Inject constructor(
     private val _userTags = MutableStateFlow<List<String>>(emptyList())
     val userTags: StateFlow<List<String>> = _userTags
 
+    private val _ownedEditionIds = MutableStateFlow<Set<Int>>(emptySet())
+    val ownedEditionIds: StateFlow<Set<Int>> = _ownedEditionIds
+
     private val _newsItems = MutableStateFlow<List<SteamNewsItem>>(emptyList())
     val newsItems: StateFlow<List<SteamNewsItem>> = _newsItems
 
@@ -129,7 +132,7 @@ class GameDetailViewModel @Inject constructor(
             delay(800)
             val userId = userRepository.currentUserId.first() ?: return@launch
             val price = edition.priceInCents / 100.0
-            cartRepository.addToCart(userId, game.appId, edition.name, game.headerImage, price)
+            cartRepository.addToCart(userId, game.appId, edition.name, game.headerImage, price, edition.packageId)
             isActionProcessing.value = false
             _message.emit("已添加至购物车")
         }
@@ -250,6 +253,15 @@ class GameDetailViewModel @Inject constructor(
                 if (game != null) {
                     val enriched = enrichWithEnglishName(game)
                     _uiState.value = UiState.Success(enriched)
+                    // Check owned editions
+                    val userId = userRepository.currentUserId.first() ?: return@launch
+                    val ownedIds = mutableSetOf<Int>()
+                    enriched.editions.forEach { edition ->
+                        if (libraryRepository.isEditionOwned(userId, appId, edition.packageId)) {
+                            ownedIds.add(edition.packageId)
+                        }
+                    }
+                    _ownedEditionIds.value = ownedIds
                 } else if (cached == null) {
                     _uiState.value = UiState.Error("无法加载游戏详情")
                 }
