@@ -56,13 +56,11 @@ class AchievementRepository @Inject constructor(
     }
 
     private suspend fun fetchAndInitAchievements(userId: Long, appId: Int) {
-        // 1. Try community page first (g_rgAchievements JSON with full data)
+        // Parse community page HTML rows (proper Chinese names, fewer but correct)
         var achievements = fetchCommunityAchievements(appId)
 
-        if (achievements.isNotEmpty()) {
-            // All data from community page - best quality
-        } else {
-            // 2. Fallback: global API with formatted names
+        if (achievements.isEmpty()) {
+            // Fallback: global API with formatted names
             achievements = fetchGlobalAchievements(appId).map { ga ->
                 AchievementData(ga.name, formatAchievementName(ga.name), "", "", ga.percent)
             }.toMutableList()
@@ -96,46 +94,32 @@ class AchievementRepository @Inject constructor(
 
     private suspend fun fetchCommunityAchievements(appId: Int) = withContext(Dispatchers.IO) {
         val list = mutableListOf<AchievementData>()
-        val urls = listOf(
-            "https://steamcommunity.com/stats/$appId/achievements?l=schinese",
-            "https://steamcommunity.com/stats/$appId/achievements/"
-        )
-        for (url in urls) {
-            if (list.isNotEmpty()) break
-            try {
-                val request = Request.Builder().url(url).header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36").build()
-                val response = okHttpClient.newCall(request).execute()
-                if (!response.isSuccessful) continue
-                val html = response.body?.string() ?: continue
+        try {
+            val url = "https://steamcommunity.com/stats/$appId/achievements?l=schinese"
+            val request = Request.Builder().url(url)
+                .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
+                .build()
+            val response = okHttpClient.newCall(request).execute()
+            if (!response.isSuccessful) return@withContext emptyList<AchievementData>()
+            val html = response.body?.string() ?: ""
 
-                // Try g_rgAchievements JSON
-                val patterns = listOf(
-                    Regex("""g_rgAchievements\s*=\s*(\[[\s\S]*?\]);"""),
-                    Regex("""g_rgAchievements\s*=\s*(\[[^\]]*?\])\s*;""")
-                )
-                for (pattern in patterns) {
-                    val match = pattern.find(html) ?: continue
-                    val json = match.groupValues[1]
-                    if (json.length < 5) continue
-                    try {
-                        val gson = Gson()
-                        val parsed = gson.fromJson(json, Array<CommunityAchievement>::class.java)?.toList() ?: continue
-                        parsed.forEach { ca ->
-                            if (ca.name.isNotBlank()) {
-                                list.add(AchievementData(
-                                    name = ca.name,
-                                    displayName = ca.displayName.ifBlank { ca.name_zh.ifBlank { ca.name } },
-                                    description = ca.description.ifBlank { ca.desc_zh },
-                                    iconUrl = ca.icon,
-                                    globalPercent = ca.percent
-                                ))
-                            }
-                        }
-                        if (list.isNotEmpty()) break
-                    } catch (_: Exception) { continue }
+            // Parse achievement HTML rows (first batch with proper Chinese names/descriptions/icons)
+            val rows = html.split("achieveRow")
+                .filter { it.contains("<h3>") && it.contains("<h5>") }
+            for (row in rows) {
+                val displayName = extractBetween(row, "<h3>", "</h3>").trim()
+                val description = extractBetween(row, "<h5>", "</h5>").trim()
+                val iconUrl = extractBetween(row, "<img src=\"", "\"")
+                val pctText = extractBetween(row, "achievePercent\">", "<").trim()
+                val globalPercent = pctText.replace(Regex("[^0-9.]"), "").toDoubleOrNull() ?: 0.0
+
+                if (displayName.isNotBlank()) {
+                    val internalName = displayName.replace(" ", "_")
+                        .replace(Regex("[^A-Za-z0-9_]"), "")
+                    list.add(AchievementData(internalName, displayName, description, iconUrl, globalPercent))
                 }
-            } catch (_: Exception) { continue }
-        }
+            }
+        } catch (_: Exception) { }
         list
     }
 
@@ -162,13 +146,3 @@ class AchievementRepository @Inject constructor(
         }
     }
 }
-
-private data class CommunityAchievement(
-    val name: String = "",
-    val displayName: String = "",
-    val description: String = "",
-    val icon: String = "",
-    val percent: Double = 0.0,
-    val name_zh: String = "",
-    val desc_zh: String = ""
-)
