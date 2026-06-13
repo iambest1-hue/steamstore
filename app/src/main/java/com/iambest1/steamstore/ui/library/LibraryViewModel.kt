@@ -40,17 +40,14 @@ class LibraryViewModel @Inject constructor(
         val userId = userRepository.currentUserId.first() ?: return
         val gamesList = libraryRepository.getOwnedGamesOnce(userId)
         val now = System.currentTimeMillis()
-        val oneHourMs = 60 * 60 * 1000L
 
         for (game in gamesList) {
-            if (now - game.lastPlayTimeUpdate > oneHourMs) {
-                val addMinutes = Random.nextLong(0, 601)
-                val newTotal = game.playTimeMinutes + addMinutes
-                ownedGameDao.updatePlayTime(userId, game.appId, newTotal, now)
+            val addMinutes = Random.nextLong(0, 601)
+            val newTotal = game.playTimeMinutes + addMinutes
+            ownedGameDao.updatePlayTime(userId, game.appId, newTotal, now)
 
-                if (addMinutes > 0) {
-                    achievementRepository.initAndUpdateAchievements(userId, game.appId)
-                }
+            if (addMinutes > 0) {
+                achievementRepository.initAndUpdateAchievements(userId, game.appId)
             }
         }
     }

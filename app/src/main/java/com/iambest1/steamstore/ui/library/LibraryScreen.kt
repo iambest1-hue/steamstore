@@ -110,6 +110,12 @@ private fun LibraryGameItem(
             text = formatPlayTime(game.playTimeMinutes),
             color = SteamTextMuted,
             fontSize = 11.sp,
+            modifier = Modifier.padding(start = 8.dp, end = 8.dp)
+        )
+        Text(
+            text = "入库于 " + java.text.SimpleDateFormat("yyyy年M月d日", java.util.Locale.CHINA).format(java.util.Date(game.purchaseDate)),
+            color = SteamTextMuted,
+            fontSize = 10.sp,
             modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp)
         )
     }

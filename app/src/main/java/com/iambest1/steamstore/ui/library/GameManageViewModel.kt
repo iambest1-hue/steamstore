@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.random.Random
 
 @HiltViewModel
 class GameManageViewModel @Inject constructor(
@@ -42,6 +43,13 @@ class GameManageViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             val userId = userRepository.currentUserId.first() ?: return@launch
+            // Add random play time on each view
+            val game = ownedGameDao.getOwnedGame(userId, appId)
+            if (game != null) {
+                val addMinutes = Random.nextLong(0, 601)
+                ownedGameDao.updatePlayTime(userId, appId, game.playTimeMinutes + addMinutes, System.currentTimeMillis())
+            }
+            // Init and try unlock achievements
             achievementRepository.initAndUpdateAchievements(userId, appId)
         }
     }
