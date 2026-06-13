@@ -30,6 +30,11 @@ data class StoreHomeData(
     val sections: List<StoreSection>
 )
 
+data class CacheWrapper(
+    val version: Int = 1,
+    val data: StoreHomeData
+)
+
 @Singleton
 class StoreRepository @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -50,6 +55,7 @@ class StoreRepository @Inject constructor(
 
     private val gameCache = mutableMapOf<Int, GameInfo>()
     private val gson = Gson()
+    private val cacheVersion = 2
     private val cacheFile get() = File(context.filesDir, "store_home_cache.json")
 
     fun getCachedGame(appId: Int): GameInfo? = gameCache[appId]
@@ -150,7 +156,7 @@ class StoreRepository @Inject constructor(
 
     private suspend fun saveToFile(data: StoreHomeData) = withContext(Dispatchers.IO) {
         try {
-            cacheFile.writeText(gson.toJson(data))
+            cacheFile.writeText(gson.toJson(CacheWrapper(cacheVersion, data)))
         } catch (_: Exception) { }
     }
 
@@ -159,9 +165,10 @@ class StoreRepository @Inject constructor(
             if (!cacheFile.exists()) return@withContext null
             val json = cacheFile.readText()
             if (json.isBlank()) return@withContext null
-            val type = object : TypeToken<StoreHomeData>() {}.type
-            val data = gson.fromJson<StoreHomeData>(json, type)
-            if (data?.sections.isNullOrEmpty()) null else data
+            val wrapper = gson.fromJson(json, CacheWrapper::class.java) ?: return@withContext null
+            if (wrapper.version < cacheVersion) { cacheFile.delete(); return@withContext null }
+            val data = wrapper.data
+            if (data.sections.isEmpty()) null else data
         } catch (_: Exception) { null }
     }
 
