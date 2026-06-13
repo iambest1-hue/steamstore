@@ -199,7 +199,10 @@ private fun MainContent() {
                 route = "game-manage/{appId}",
                 arguments = listOf(navArgument("appId") { type = NavType.IntType })
             ) {
-                GameManageScreen(onBack = { navController.popBackStack() })
+                GameManageScreen(
+                    onBack = { navController.popBackStack() },
+                    onViewInStore = { appId -> navController.navigate("detail/$appId") }
+                )
             }
             composable("cart") {
                 CartScreen(

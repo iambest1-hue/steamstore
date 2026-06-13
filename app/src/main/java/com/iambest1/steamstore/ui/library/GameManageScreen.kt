@@ -19,6 +19,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil3.compose.AsyncImage
 import com.iambest1.steamstore.data.local.AchievementEntity
+import com.iambest1.steamstore.ui.theme.SteamButtonBlue
 import com.iambest1.steamstore.ui.theme.SteamCardBackground
 import com.iambest1.steamstore.ui.theme.SteamDarkBlue
 import com.iambest1.steamstore.ui.theme.SteamDarkNavy
@@ -53,6 +56,7 @@ import com.iambest1.steamstore.ui.theme.SteamTextSecondary
 @Composable
 fun GameManageScreen(
     onBack: () -> Unit,
+    onViewInStore: (Int) -> Unit = {},
     viewModel: GameManageViewModel = hiltViewModel()
 ) {
     val game by viewModel.game.collectAsState()
@@ -106,6 +110,18 @@ fun GameManageScreen(
                             fontSize = 24.sp
                         )
                     }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Button(
+                        onClick = { onViewInStore(g.appId) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(4.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = SteamButtonBlue,
+                            contentColor = SteamTextPrimary
+                        )
+                    ) { Text("在商店中查看") }
                 }
             }
 
