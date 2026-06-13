@@ -54,14 +54,16 @@ class GameRepository @Inject constructor(
 
     private fun mapToGameInfo(data: AppDetailData): GameInfo {
         val price = data.priceOverview
+        val comingSoon = data.releaseDate?.comingSoon ?: false
         return GameInfo(
             appId = data.steamAppId,
             name = data.name,
             shortDescription = data.shortDescription,
             headerImage = data.headerImage,
-            isFree = data.isFree,
-            originalPrice = if (data.isFree) "" else (price?.initialFormatted ?: ""),
+            isFree = !comingSoon && data.isFree,
+            originalPrice = if (data.isFree || comingSoon) "" else (price?.initialFormatted ?: ""),
             finalPrice = when {
+                comingSoon -> ""
                 data.isFree -> "免费开玩"
                 price != null -> price.finalFormatted.ifEmpty { "" }
                 else -> ""

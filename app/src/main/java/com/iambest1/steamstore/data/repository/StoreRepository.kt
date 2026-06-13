@@ -184,17 +184,24 @@ class StoreRepository @Inject constructor(
 
     private fun parseStoreHtml(html: String): StoreHomeData? {
         val tabConfigs = listOf(
-            "tab_newreleases_content" to "新品与热门",
-            "tab_topsellers_content" to "热销商品",
-            "tab_upcoming_content" to "即将推出",
-            "tab_specials_content" to "特别优惠"
+            "tab_newreleases_content" to (null as Boolean?),
+            "tab_topsellers_content" to null,
+            "tab_upcoming_content" to true,
+            "tab_specials_content" to null
         )
 
         val sections = mutableListOf<StoreSection>()
         val allGames = mutableListOf<GameInfo>()
 
-        for ((tabId, title) in tabConfigs) {
-            val games = parseTabSection(html, tabId)
+        for ((tabId, comingSoonFlag) in tabConfigs) {
+            val games = parseTabSection(html, tabId, comingSoonFlag == true)
+            val title = when (tabId) {
+                "tab_newreleases_content" -> "新品与热门"
+                "tab_topsellers_content" -> "热销商品"
+                "tab_upcoming_content" -> "即将推出"
+                "tab_specials_content" -> "特别优惠"
+                else -> continue
+            }
             if (games.isNotEmpty()) {
                 sections.add(StoreSection(title, games))
                 allGames.addAll(games)
@@ -207,7 +214,7 @@ class StoreRepository @Inject constructor(
         return StoreHomeData(bannerGames = bannerGames, sections = sections)
     }
 
-    private fun parseTabSection(html: String, tabId: String): List<GameInfo> {
+    private fun parseTabSection(html: String, tabId: String, comingSoon: Boolean = false): List<GameInfo> {
         val sectionStart = html.indexOf("id=\"$tabId\"")
         if (sectionStart == -1) return emptyList()
         val sectionEnd = html.indexOf("</div>", html.indexOf("</div>", sectionStart + 500) + 1)
@@ -240,7 +247,7 @@ class StoreRepository @Inject constructor(
             val finalPriceMatch = finalPricePattern.find(itemHtml)?.groupValues?.get(1)?.trim()
             val regularPriceMatch = regularPricePattern.find(itemHtml)?.groupValues?.get(1)?.trim()
             val finalPrice = finalPriceMatch ?: regularPriceMatch ?: ""
-            val isFree = finalPrice.contains("免费") || finalPrice.contains("Free")
+            val isFree = !comingSoon && (finalPrice.contains("免费") || finalPrice.contains("Free"))
 
             games.add(GameInfo(
                 appId = appId,
@@ -248,12 +255,18 @@ class StoreRepository @Inject constructor(
                 shortDescription = "",
                 headerImage = headerImage,
                 isFree = isFree,
-                originalPrice = originalPrice,
-                finalPrice = if (isFree) "免费开玩" else finalPrice.ifEmpty { "免费开玩" },
-                discountPercent = discountPct,
+                originalPrice = if (comingSoon) "" else originalPrice,
+                finalPrice = when {
+                    comingSoon -> ""
+                    isFree -> "免费开玩"
+                    finalPrice.isNotEmpty() -> finalPrice
+                    else -> ""
+                },
+                discountPercent = if (comingSoon) 0 else discountPct,
                 screenshots = emptyList(),
                 publishers = emptyList(),
-                releaseDate = ""
+                releaseDate = "",
+                comingSoon = comingSoon
             ))
         }
         return games
