@@ -110,10 +110,11 @@ fun GameDetailScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         containerColor = SteamDarkBlue
     ) { paddingValues ->
+        val bottomPadding = paddingValues.calculateBottomPadding()
         when (val state = uiState) {
-            is UiState.Loading -> LoadingScreen(modifier = Modifier.padding(paddingValues))
+            is UiState.Loading -> LoadingScreen()
             is UiState.Error -> ErrorScreen(
-                message = state.message, onRetry = viewModel::retry, modifier = Modifier.padding(paddingValues)
+                message = state.message, onRetry = viewModel::retry
             )
             is UiState.Success -> {
                 GameDetailContent(
@@ -137,8 +138,7 @@ fun GameDetailScreen(
                     playerCount = playerCount,
                     newsItems = newsItems,
                     ownedEditionIds = ownedEditionIds,
-                    inCartEditionIds = inCartEditionIds,
-                    modifier = Modifier.padding(paddingValues)
+                    inCartEditionIds = inCartEditionIds
                 )
             }
         }
