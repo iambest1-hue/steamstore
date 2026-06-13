@@ -1,5 +1,8 @@
 package com.iambest1.steamstore.data.repository
 
+import com.google.gson.Gson
+import com.iambest1.steamstore.data.api.SteamApiService
+import com.iambest1.steamstore.data.api.model.GlobalAchievementResponse
 import com.iambest1.steamstore.data.local.AchievementDao
 import com.iambest1.steamstore.data.local.AchievementEntity
 import com.iambest1.steamstore.data.local.OwnedGameDao
@@ -24,7 +27,8 @@ data class AchievementData(
 class AchievementRepository @Inject constructor(
     private val achievementDao: AchievementDao,
     private val ownedGameDao: OwnedGameDao,
-    private val okHttpClient: OkHttpClient
+    private val okHttpClient: OkHttpClient,
+    private val apiService: SteamApiService
 ) {
     fun getAchievements(userId: Long, appId: Int): Flow<List<AchievementEntity>> {
         return achievementDao.getAchievements(userId, appId)
@@ -52,7 +56,16 @@ class AchievementRepository @Inject constructor(
     }
 
     private suspend fun fetchAndInitAchievements(userId: Long, appId: Int) {
-        val achievements = fetchCommunityAchievements(appId)
+        // Try community page first (full Chinese names + descriptions + icons)
+        var achievements = fetchCommunityAchievements(appId)
+
+        // Fallback: global API + highlighted from appdetails
+        if (achievements.isEmpty()) {
+            achievements = fetchGlobalAchievements(appId).map { ga ->
+                AchievementData(ga.name, formatAchievementName(ga.name), "", "", ga.percent)
+            }
+        }
+
         if (achievements.isEmpty()) return
 
         val entities = achievements.map { data ->
@@ -68,29 +81,37 @@ class AchievementRepository @Inject constructor(
         achievementDao.insertAll(entities)
     }
 
+    private suspend fun fetchGlobalAchievements(appId: Int) = withContext(Dispatchers.IO) {
+        try {
+            val url = "https://api.steampowered.com/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/?gameid=$appId"
+            val request = Request.Builder().url(url).build()
+            val body = okHttpClient.newCall(request).execute().body?.string() ?: return@withContext emptyList()
+            val gson = Gson()
+            gson.fromJson(body, GlobalAchievementResponse::class.java)
+                ?.achievementpercentages?.achievements ?: emptyList()
+        } catch (_: Exception) { emptyList() }
+    }
+
     private suspend fun fetchCommunityAchievements(appId: Int) = withContext(Dispatchers.IO) {
         val list = mutableListOf<AchievementData>()
         try {
-            val url = "https://steamcommunity.com/stats/$appId/achievements/?l=schinese"
+            val url = "https://steamcommunity.com/stats/$appId/achievements?l=schinese"
             val request = Request.Builder().url(url).header("User-Agent", "Mozilla/5.0").build()
             val html = okHttpClient.newCall(request).execute().body?.string() ?: ""
+            if (html.isBlank()) return@withContext emptyList()
 
             // Split into achieveRow blocks
-            val rows = html.split("<div class=\"achieveRow\">").drop(1)
+            val rows = html.split("achieveRow")
+                .filter { it.contains("<h3>") && it.contains("<h5>") }
             for (row in rows) {
-                val endIdx = row.indexOf("<div class=\"rule\"")
-                val block = if (endIdx > 0) row.substring(0, endIdx) else row
-
-                val displayName = extractBetween(block, "<h3>", "</h3>").trim()
-                val description = extractBetween(block, "<h5>", "</h5>").trim()
-                val iconUrl = extractBetween(block, "<img src=\"", "\"")
-                val pctText = extractBetween(block, "achievePercent\">", "</div>").trim()
+                val displayName = extractBetween(row, "<h3>", "</h3>").trim()
+                val description = extractBetween(row, "<h5>", "</h5>").trim()
+                val iconUrl = extractBetween(row, "<img src=\"", "\"")
+                val pctText = extractBetween(row, "achievePercent\">", "<").trim()
                 val globalPercent = pctText.replace(Regex("[^0-9.]"), "").toDoubleOrNull() ?: 0.0
 
-                val internalName = displayName
-                    .uppercase().replace(" ", "_").replace("[^A-Z0-9_]".toRegex(), "")
-
                 if (displayName.isNotBlank()) {
+                    val internalName = displayName.replace(" ", "_").replace(Regex("[^A-Za-z0-9_]"), "")
                     list.add(AchievementData(internalName, displayName, description, iconUrl, globalPercent))
                 }
             }
