@@ -53,4 +53,11 @@ class GameManageViewModel @Inject constructor(
             achievementRepository.initAndUpdateAchievements(userId, appId)
         }
     }
+
+    fun loadMore() {
+        viewModelScope.launch {
+            val userId = userRepository.currentUserId.first() ?: return@launch
+            achievementRepository.loadMoreAchievements(userId, appId)
+        }
+    }
 }

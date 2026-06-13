@@ -42,6 +42,26 @@ class AchievementRepository @Inject constructor(
         tryUnlockAchievements(userId, appId, game.playTimeMinutes)
     }
 
+    suspend fun loadMoreAchievements(userId: Long, appId: Int): Int {
+        val existingNames = achievementDao.getAllAchievements(userId, appId).map { it.name }.toSet()
+        val fullList = fetchGlobalAchievements(appId)
+        val newOnes = fullList.filter { it.name !in existingNames }
+        if (newOnes.isEmpty()) return 0
+
+        val entities = newOnes.map { ga ->
+            AchievementEntity(
+                userId = userId, appId = appId,
+                name = ga.name,
+                displayName = formatAchievementName(ga.name),
+                description = "",
+                iconUrl = "",
+                globalPercent = ga.percent
+            )
+        }
+        achievementDao.insertAll(entities)
+        return entities.size
+    }
+
     suspend fun tryUnlockAchievements(userId: Long, appId: Int, playTimeMinutes: Long) {
         val playHours = playTimeMinutes / 60.0
         val locked = achievementDao.getLockedAchievements(userId, appId)
