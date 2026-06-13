@@ -230,6 +230,30 @@ private fun GameDetailContent(
                 Text(text = game.shortDescription, color = SteamTextSecondary, fontSize = 14.sp, lineHeight = 20.sp)
             }
 
+            // Game info card
+            DetailCard {
+                if (game.type.isNotEmpty()) InfoRow(label = "类型", value = game.type)
+                if (game.developers.isNotEmpty()) InfoRow(label = "开发商", value = game.developers.joinToString(", "))
+                if (game.publishers.isNotEmpty()) InfoRow(label = "发行商", value = game.publishers.joinToString(", "))
+                if (game.releaseDate.isNotEmpty()) {
+                    val dateText = if (game.comingSoon) "未发行（${game.releaseDate}）" else game.releaseDate
+                    InfoRow(label = "发行日期", value = dateText)
+                }
+                if (game.platformWindows || game.platformMac || game.platformLinux) {
+                    val platforms = buildList {
+                        if (game.platformWindows) add("Windows")
+                        if (game.platformMac) add("macOS")
+                        if (game.platformLinux) add("Linux")
+                    }
+                    InfoRow(label = "支持平台", value = platforms.joinToString("、"))
+                }
+                if (game.achievementCount > 0) InfoRow(label = "Steam 成就", value = "${game.achievementCount} 项")
+                if (game.requiredAge > 0) InfoRow(label = "最低年龄", value = "${game.requiredAge}+")
+                if (game.website.isNotEmpty()) InfoRow(label = "官方网站", value = game.website)
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
             // Player count
             if (playerCount > 0) {
                 Spacer(modifier = Modifier.height(8.dp))
@@ -411,52 +435,24 @@ private fun GameDetailContent(
 
             // Most helpful reviews
             if (helpfulReviews.isNotEmpty()) {
-                Text("最有价值的评测", color = SteamTextPrimary, fontSize = 16.sp)
-                Spacer(modifier = Modifier.height(8.dp))
-                helpfulReviews.take(5).forEach { review ->
-                    ReviewCard(review = review)
-                    Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(12.dp))
+                CollapsibleSection("最有价值的评测（${helpfulReviews.size}）") {
+                    helpfulReviews.take(5).forEach { review ->
+                        ReviewCard(review = review)
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
                 }
             }
 
             // User review comments
             if (reviews.isNotEmpty()) {
-                Text("最新评测", color = SteamTextPrimary, fontSize = 16.sp)
-                Spacer(modifier = Modifier.height(8.dp))
-                reviews.take(10).forEach { review ->
-                    ReviewCard(review = review)
-                    Spacer(modifier = Modifier.height(8.dp))
-                }
-            }
-
-            // News
-            if (newsItems.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(12.dp))
-                CollapsibleSection("新闻与公告（${newsItems.size}）") {
-                    newsItems.take(5).forEach { news ->
-                        NewsCard(news = news)
-                        Spacer(modifier = Modifier.height(6.dp))
+                CollapsibleSection("最新评测（${reviews.size}）") {
+                    reviews.take(10).forEach { review ->
+                        ReviewCard(review = review)
+                        Spacer(modifier = Modifier.height(8.dp))
                     }
                 }
-            }
-
-            // Game info card
-            DetailCard {
-                if (game.type.isNotEmpty()) InfoRow(label = "类型", value = game.type)
-                if (game.developers.isNotEmpty()) InfoRow(label = "开发商", value = game.developers.joinToString(", "))
-                if (game.publishers.isNotEmpty()) InfoRow(label = "发行商", value = game.publishers.joinToString(", "))
-                if (game.releaseDate.isNotEmpty()) InfoRow(label = "发行日期", value = game.releaseDate)
-                if (game.platformWindows || game.platformMac || game.platformLinux) {
-                    val platforms = buildList {
-                        if (game.platformWindows) add("Windows")
-                        if (game.platformMac) add("macOS")
-                        if (game.platformLinux) add("Linux")
-                    }
-                    InfoRow(label = "支持平台", value = platforms.joinToString("、"))
-                }
-                if (game.achievementCount > 0) InfoRow(label = "Steam 成就", value = "${game.achievementCount} 项")
-                if (game.requiredAge > 0) InfoRow(label = "最低年龄", value = "${game.requiredAge}+")
-                if (game.website.isNotEmpty()) InfoRow(label = "官方网站", value = game.website)
             }
 
             // Categories/features
