@@ -109,6 +109,12 @@ fun GameManageScreen(
                             color = SteamTextPrimary,
                             fontSize = 24.sp
                         )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "入库于 " + java.text.SimpleDateFormat("yyyy年M月d日", java.util.Locale.CHINA).format(java.util.Date(g.purchaseDate)),
+                            color = SteamTextMuted,
+                            fontSize = 12.sp
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
