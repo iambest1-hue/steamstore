@@ -56,26 +56,24 @@ class AchievementRepository @Inject constructor(
     }
 
     private suspend fun fetchAndInitAchievements(userId: Long, appId: Int) {
-        // Try community page first (full Chinese names + descriptions + icons)
-        var achievements = fetchCommunityAchievements(appId)
+        // 1. Get ALL achievement names from global API (reliable, complete list)
+        val globalList = fetchGlobalAchievements(appId)
+        if (globalList.isEmpty()) return
 
-        // Fallback: global API + highlighted from appdetails
-        if (achievements.isEmpty()) {
-            achievements = fetchGlobalAchievements(appId).map { ga ->
-                AchievementData(ga.name, formatAchievementName(ga.name), "", "", ga.percent)
-            }
-        }
+        // 2. Try to get display names / descriptions / icons from Community page
+        val communityData = fetchCommunityAchievements(appId)
+        val communityByName = communityData.associateBy { it.name }
 
-        if (achievements.isEmpty()) return
-
-        val entities = achievements.map { data ->
+        val entities = globalList.map { ga ->
+            val community = communityByName[ga.name]
             AchievementEntity(
                 userId = userId, appId = appId,
-                name = data.name,
-                displayName = data.displayName.ifBlank { formatAchievementName(data.name) },
-                description = data.description,
-                iconUrl = data.iconUrl,
-                globalPercent = data.globalPercent
+                name = ga.name,
+                displayName = community?.displayName?.ifBlank { formatAchievementName(ga.name) }
+                    ?: formatAchievementName(ga.name),
+                description = community?.description ?: "",
+                iconUrl = community?.iconUrl ?: "",
+                globalPercent = ga.percent
             )
         }
         achievementDao.insertAll(entities)
