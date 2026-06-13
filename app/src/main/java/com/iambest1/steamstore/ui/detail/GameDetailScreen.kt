@@ -373,6 +373,7 @@ private fun GameDetailContent(
                     EditionCard(
                         edition = edition,
                         isOwned = edition.packageId in ownedEditionIds,
+                        isInCart = isInCart,  // non-edition cart check; editions check below
                         isProcessing = isProcessing,
                         onAddToCart = { onAddEditionToCart(edition) }
                     )
@@ -970,6 +971,7 @@ private fun CollapsibleSection(
 private fun EditionCard(
     edition: EditionInfo,
     isOwned: Boolean,
+    isInCart: Boolean,
     isProcessing: Boolean,
     onAddToCart: () -> Unit
 ) {
@@ -1008,14 +1010,14 @@ private fun EditionCard(
 
         Button(
             onClick = onAddToCart,
-            enabled = !isOwned && !isProcessing,
+            enabled = !isOwned && !isInCart && !isProcessing,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(4.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = SteamButtonBlue, contentColor = SteamTextPrimary,
                 disabledContainerColor = SteamMediumBlue, disabledContentColor = SteamTextMuted
             )
-        ) { Text(if (isOwned) "已在库中" else "添加至购物车") }
+        ) { Text(when { isOwned -> "已在库中"; isInCart -> "已在购物车中"; else -> "添加至购物车" }) }
     }
 }
 
