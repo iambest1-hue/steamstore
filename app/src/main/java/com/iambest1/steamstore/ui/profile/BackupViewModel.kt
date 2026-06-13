@@ -38,6 +38,9 @@ class BackupViewModel @Inject constructor(
     private val _exportUri = MutableSharedFlow<Uri>()
     val exportUri: SharedFlow<Uri> = _exportUri
 
+    private val _importedUserName = MutableSharedFlow<String?>()
+    val importedUserName: SharedFlow<String?> = _importedUserName
+
     fun exportData() {
         viewModelScope.launch {
             try {
@@ -140,7 +143,8 @@ class BackupViewModel @Inject constructor(
                     )))
                 }
 
-                _message.emit("导入成功，建议重启应用")
+                _message.emit("导入成功")
+                _importedUserName.emit(backup.user?.userName)
             } catch (e: Exception) {
                 _message.emit("导入失败：${e.message}")
             }

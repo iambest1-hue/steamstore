@@ -45,8 +45,17 @@ fun LoginScreen(
     var userName by remember { mutableStateOf("") }
 
     val backupViewModel = hiltViewModel<com.iambest1.steamstore.ui.profile.BackupViewModel>()
-    val backupMessage by backupViewModel.message.collectAsState(initial = null)
     val context = LocalContext.current
+
+    // Auto-login after successful import
+    val backupMessage by backupViewModel.message.collectAsState(initial = null)
+    LaunchedEffect(Unit) {
+        backupViewModel.importedUserName.collect { userName ->
+            if (!userName.isNullOrBlank()) {
+                viewModel.login(userName)
+            }
+        }
+    }
 
     val importLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
