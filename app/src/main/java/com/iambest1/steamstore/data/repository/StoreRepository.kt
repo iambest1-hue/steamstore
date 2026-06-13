@@ -62,6 +62,19 @@ class StoreRepository @Inject constructor(
 
     fun getSection(index: Int): StoreSection? = _homeData.value?.sections?.getOrNull(index)
 
+    suspend fun refreshStore() {
+        try {
+            val freshData = fetchFromStorePage() ?: fetchFromApis()
+            if (freshData != null) {
+                cacheGames(freshData.bannerGames)
+                freshData.sections.forEach { cacheGames(it.games) }
+                _homeData.value = freshData
+                saveToFile(freshData)
+            }
+        } catch (_: Exception) { }
+        loadYearlyGames()
+    }
+
     private fun cacheGames(games: List<GameInfo>) {
         games.forEach { gameCache[it.appId] = it }
     }

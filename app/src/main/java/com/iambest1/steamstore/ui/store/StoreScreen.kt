@@ -24,8 +24,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -63,6 +65,7 @@ fun StoreScreen(
     val homeData by viewModel.homeData.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val isLoadingMore by viewModel.isLoadingMore.collectAsState()
+    val isRefreshing by viewModel.isRefreshing.collectAsState()
     val error by viewModel.error.collectAsState()
 
     Box(
@@ -70,13 +73,20 @@ fun StoreScreen(
     ) {
         when {
             homeData != null -> {
-                StoreContent(
-                    data = homeData!!,
-                    onGameClick = onGameClick,
-                    onSearchClick = onSearchClick,
-                    onViewMore = onViewMore,
-                    isLoadingMore = isLoadingMore
-                )
+                @OptIn(ExperimentalMaterial3Api::class)
+                PullToRefreshBox(
+                    isRefreshing = isRefreshing,
+                    onRefresh = viewModel::refresh,
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    StoreContent(
+                        data = homeData!!,
+                        onGameClick = onGameClick,
+                        onSearchClick = onSearchClick,
+                        onViewMore = onViewMore,
+                        isLoadingMore = isLoadingMore
+                    )
+                }
             }
             isLoading -> LoadingScreen()
             error != null -> ErrorScreen(message = error!!, onRetry = viewModel::retry)

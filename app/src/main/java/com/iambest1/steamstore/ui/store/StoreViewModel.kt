@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.iambest1.steamstore.data.repository.StoreHomeData
 import com.iambest1.steamstore.data.repository.StoreRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -28,12 +29,23 @@ class StoreViewModel @Inject constructor(
     val isLoadingMore: StateFlow<Boolean> = storeRepository.isLoadingMore
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
+    private val _isRefreshing = MutableStateFlow(false)
+    val isRefreshing: StateFlow<Boolean> = _isRefreshing
+
     init {
         loadStore()
     }
 
     fun retry() {
         loadStore()
+    }
+
+    fun refresh() {
+        viewModelScope.launch {
+            _isRefreshing.value = true
+            storeRepository.refreshStore()
+            _isRefreshing.value = false
+        }
     }
 
     private fun loadStore() {
