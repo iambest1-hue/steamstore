@@ -245,7 +245,58 @@ fun ProfileScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(32.dp))
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // Data backup section
+        val backupViewModel = hiltViewModel<BackupViewModel>()
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val importLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+            androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+        ) { uri ->
+            uri?.let { backupViewModel.importData(it) }
+        }
+
+        Column(
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(SteamMediumBlue).padding(16.dp)
+        ) {
+            Text("数据备份", color = SteamTextPrimary, fontSize = 16.sp)
+            Spacer(modifier = Modifier.height(4.dp))
+            Text("导出包含游戏库、心愿单、交易记录、成就等所有数据", color = SteamTextMuted, fontSize = 12.sp)
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = { backupViewModel.exportData() },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(4.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = SteamLightBlue)
+                ) { Text("导出数据") }
+                OutlinedButton(
+                    onClick = { importLauncher.launch(arrayOf("application/json")) },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(4.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = SteamTextSecondary)
+                ) { Text("导入数据") }
+            }
+        }
+
+        // Collect export/import messages
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            backupViewModel.message.collect { snackbarHostState.showSnackbar(it) }
+        }
+
+        // Handle export share
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            backupViewModel.exportUri.collect { uri ->
+                val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type = "application/json"
+                    putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(android.content.Intent.createChooser(intent, "导出数据"))
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
 
         Text(
             text = "V0.2 · 模拟演示 · 非真实Steam账号",
