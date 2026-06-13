@@ -104,7 +104,18 @@ private fun LibraryGameItem(
             fontSize = 13.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(8.dp)
+            modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp)
+        )
+        Text(
+            text = formatPlayTime(game.playTimeMinutes),
+            color = SteamTextMuted,
+            fontSize = 11.sp,
+            modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp)
         )
     }
+}
+
+private fun formatPlayTime(minutes: Long): String = when {
+    minutes < 60 -> "${minutes} 分钟"
+    else -> "%.1f 小时".format(minutes / 60.0)
 }

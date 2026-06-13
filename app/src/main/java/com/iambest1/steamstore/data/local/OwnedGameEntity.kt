@@ -11,5 +11,7 @@ data class OwnedGameEntity(
     val name: String,
     val headerImage: String,
     val pricePaid: Double,
-    val purchaseDate: Long = System.currentTimeMillis()
+    val purchaseDate: Long = System.currentTimeMillis(),
+    val playTimeMinutes: Long = 0,
+    val lastPlayTimeUpdate: Long = 0
 )

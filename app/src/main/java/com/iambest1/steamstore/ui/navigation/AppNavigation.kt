@@ -41,6 +41,7 @@ import com.iambest1.steamstore.ui.cart.CheckoutScreen
 import com.iambest1.steamstore.ui.cart.PurchaseSuccessScreen
 import com.iambest1.steamstore.ui.detail.GameDetailScreen
 import com.iambest1.steamstore.data.repository.StoreRepository
+import com.iambest1.steamstore.ui.library.GameManageScreen
 import com.iambest1.steamstore.ui.library.LibraryScreen
 import com.iambest1.steamstore.ui.login.LoginScreen
 import com.iambest1.steamstore.ui.profile.ProfileScreen
@@ -136,7 +137,7 @@ private fun MainContent() {
             }
             composable(Screen.Library.route) {
                 LibraryScreen(
-                    onGameClick = { appId -> navController.navigate("detail/$appId") }
+                    onGameClick = { appId -> navController.navigate("game-manage/$appId") }
                 )
             }
             composable(Screen.Wishlist.route) {
@@ -193,6 +194,12 @@ private fun MainContent() {
             }
             composable("transactions") {
                 TransactionScreen(onBack = { navController.popBackStack() })
+            }
+            composable(
+                route = "game-manage/{appId}",
+                arguments = listOf(navArgument("appId") { type = NavType.IntType })
+            ) {
+                GameManageScreen(onBack = { navController.popBackStack() })
             }
             composable("cart") {
                 CartScreen(

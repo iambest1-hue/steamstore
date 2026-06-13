@@ -534,6 +534,10 @@ private fun RefundBottomSheet(
                     snackbarHostState.showSnackbar("不符合退款条件：已超过购买后14天（已购买${result.daysSincePurchase}天）")
                     onDismiss()
                 }
+                is RefundResult.PlayTimeTooLong -> {
+                    snackbarHostState.showSnackbar("不符合退款条件：游玩时间超过2小时（已游玩%.1f小时）".format(result.hours))
+                    onDismiss()
+                }
                 is RefundResult.NotOwned -> {
                     snackbarHostState.showSnackbar("您未拥有此游戏")
                     onDismiss()

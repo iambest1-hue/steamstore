@@ -4,8 +4,8 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 
 @Database(
-    entities = [UserEntity::class, OwnedGameEntity::class, CartEntity::class, WishlistEntity::class, TransactionEntity::class],
-    version = 7,
+    entities = [UserEntity::class, OwnedGameEntity::class, CartEntity::class, WishlistEntity::class, TransactionEntity::class, AchievementEntity::class],
+    version = 8,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -14,4 +14,5 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun cartDao(): CartDao
     abstract fun wishlistDao(): WishlistDao
     abstract fun transactionDao(): TransactionDao
+    abstract fun achievementDao(): AchievementDao
 }

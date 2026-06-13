@@ -2,6 +2,7 @@ package com.iambest1.steamstore.di
 
 import android.content.Context
 import androidx.room.Room
+import com.iambest1.steamstore.data.local.AchievementDao
 import com.iambest1.steamstore.data.local.AppDatabase
 import com.iambest1.steamstore.data.local.CartDao
 import com.iambest1.steamstore.data.local.OwnedGameDao
@@ -52,5 +53,10 @@ object DatabaseModule {
     @Provides
     fun provideTransactionDao(database: AppDatabase): TransactionDao {
         return database.transactionDao()
+    }
+
+    @Provides
+    fun provideAchievementDao(database: AppDatabase): AchievementDao {
+        return database.achievementDao()
     }
 }

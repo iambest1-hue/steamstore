@@ -1,0 +1,214 @@
+package com.iambest1.steamstore.ui.library
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import coil3.compose.AsyncImage
+import com.iambest1.steamstore.data.local.AchievementEntity
+import com.iambest1.steamstore.ui.theme.SteamCardBackground
+import com.iambest1.steamstore.ui.theme.SteamDarkBlue
+import com.iambest1.steamstore.ui.theme.SteamDarkNavy
+import com.iambest1.steamstore.ui.theme.SteamLightBlue
+import com.iambest1.steamstore.ui.theme.SteamMediumBlue
+import com.iambest1.steamstore.ui.theme.SteamTextMuted
+import com.iambest1.steamstore.ui.theme.SteamTextPrimary
+import com.iambest1.steamstore.ui.theme.SteamTextSecondary
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun GameManageScreen(
+    onBack: () -> Unit,
+    viewModel: GameManageViewModel = hiltViewModel()
+) {
+    val game by viewModel.game.collectAsState()
+    val achievements by viewModel.achievements.collectAsState()
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(game?.name ?: "", color = SteamTextPrimary) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回", tint = SteamTextPrimary)
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = SteamDarkNavy)
+            )
+        },
+        containerColor = SteamDarkBlue
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            // Header image
+            item {
+                game?.let { g ->
+                    AsyncImage(
+                        model = g.headerImage,
+                        contentDescription = g.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxWidth().aspectRatio(460f / 215f).clip(RoundedCornerShape(4.dp))
+                    )
+                }
+            }
+
+            // Play time card
+            item {
+                game?.let { g ->
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(SteamCardBackground)
+                            .padding(16.dp)
+                    ) {
+                        Text("游玩时间", color = SteamTextMuted, fontSize = 13.sp)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = formatPlayTime(g.playTimeMinutes),
+                            color = SteamTextPrimary,
+                            fontSize = 24.sp
+                        )
+                    }
+                }
+            }
+
+            // Achievement progress card
+            if (achievements.isNotEmpty()) {
+                val total = achievements.size
+                val unlocked = achievements.count { it.unlocked }
+                val progress = if (total > 0) unlocked.toFloat() / total else 0f
+
+                item {
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(SteamCardBackground)
+                            .padding(16.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("成就进度", color = SteamTextMuted, fontSize = 13.sp)
+                            Text("$unlocked / $total", color = SteamTextPrimary, fontSize = 13.sp)
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        LinearProgressIndicator(
+                            progress = { progress },
+                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                            color = SteamLightBlue,
+                            trackColor = SteamMediumBlue
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "%.0f%%".format(progress * 100),
+                            color = SteamTextMuted,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+
+                // Achievement title
+                item {
+                    Text("成就列表", color = SteamTextPrimary, fontSize = 16.sp, modifier = Modifier.padding(top = 8.dp))
+                }
+
+                // Achievement items
+                items(achievements) { achievement ->
+                    AchievementItem(achievement)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AchievementItem(achievement: AchievementEntity) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(4.dp))
+            .background(if (achievement.unlocked) SteamCardBackground else SteamCardBackground.copy(alpha = 0.5f))
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (achievement.iconUrl.isNotEmpty()) {
+            AsyncImage(
+                model = achievement.iconUrl,
+                contentDescription = null,
+                modifier = Modifier.size(40.dp).clip(RoundedCornerShape(4.dp))
+            )
+        } else {
+            Box(
+                modifier = Modifier.size(40.dp).clip(RoundedCornerShape(4.dp)).background(SteamMediumBlue),
+                contentAlignment = Alignment.Center
+            ) { Text("🏆", fontSize = 18.sp) }
+        }
+        Spacer(modifier = Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                achievement.displayName,
+                color = if (achievement.unlocked) SteamTextPrimary else SteamTextMuted,
+                fontSize = 13.sp
+            )
+            Text(
+                "全球 %.1f%% 的玩家已解锁".format(achievement.globalPercent),
+                color = SteamTextMuted,
+                fontSize = 11.sp
+            )
+        }
+        if (achievement.unlocked) {
+            Box(
+                modifier = Modifier.size(24.dp).clip(CircleShape).background(Color(0xFF66CC33)),
+                contentAlignment = Alignment.Center
+            ) { Text("✓", color = Color.White, fontSize = 12.sp) }
+        } else {
+            Box(
+                modifier = Modifier.size(24.dp).clip(CircleShape).background(SteamMediumBlue),
+                contentAlignment = Alignment.Center
+            ) { Text("🔒", fontSize = 12.sp) }
+        }
+    }
+}
+
+private fun formatPlayTime(minutes: Long): String = when {
+    minutes < 60 -> "${minutes} 分钟"
+    else -> "%.1f 小时".format(minutes / 60.0)
+}

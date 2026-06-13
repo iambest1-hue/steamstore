@@ -19,6 +19,10 @@ class LibraryRepository @Inject constructor(
         return ownedGameDao.getGamesByUser(userId)
     }
 
+    suspend fun getOwnedGamesOnce(userId: Long): List<OwnedGameEntity> {
+        return ownedGameDao.getGamesByUserOnce(userId)
+    }
+
     fun isOwnedFlow(userId: Long, appId: Int): Flow<Boolean> {
         return ownedGameDao.isOwnedFlow(userId, appId)
     }
@@ -62,6 +66,9 @@ class LibraryRepository @Inject constructor(
         if (daysSincePurchase > 14) {
             return RefundResult.Expired(daysSincePurchase.toInt())
         }
+        if (game.playTimeMinutes >= 120) {
+            return RefundResult.PlayTimeTooLong(game.playTimeMinutes / 60.0)
+        }
         val user = userDao.getUserByIdOnce(userId) ?: return RefundResult.Error("用户不存在")
         userDao.updateBalance(userId, user.balance + game.pricePaid)
         ownedGameDao.delete(userId, appId)
@@ -86,5 +93,6 @@ sealed class RefundResult {
     data class Success(val amount: Double) : RefundResult()
     data object NotOwned : RefundResult()
     data class Expired(val daysSincePurchase: Int) : RefundResult()
+    data class PlayTimeTooLong(val hours: Double) : RefundResult()
     data class Error(val message: String) : RefundResult()
 }
