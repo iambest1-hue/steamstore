@@ -107,17 +107,6 @@ fun GameDetailScreen(
     }
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回", tint = SteamTextPrimary)
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = SteamDarkNavy)
-            )
-        },
         snackbarHost = { SnackbarHost(snackbarHostState) },
         containerColor = SteamDarkBlue
     ) { paddingValues ->
