@@ -72,7 +72,6 @@ class StoreRepository @Inject constructor(
                 saveToFile(freshData)
             }
         } catch (_: Exception) { }
-        loadYearlyGames()
     }
 
     private fun cacheGames(games: List<GameInfo>) {

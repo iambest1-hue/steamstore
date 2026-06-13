@@ -45,6 +45,7 @@ class StoreViewModel @Inject constructor(
             _isRefreshing.value = true
             storeRepository.refreshStore()
             _isRefreshing.value = false
+            // Yearly data loads in background independently
         }
     }
 
