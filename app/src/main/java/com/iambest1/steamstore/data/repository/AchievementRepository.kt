@@ -76,7 +76,7 @@ class AchievementRepository @Inject constructor(
     }
 
     private suspend fun fetchAndInitAchievements(userId: Long, appId: Int) {
-        // Parse community page HTML rows (proper Chinese names, fewer but correct)
+        // Community page now gives ALL achievements with full Chinese data
         var achievements = fetchCommunityAchievements(appId)
 
         if (achievements.isEmpty()) {
@@ -84,6 +84,15 @@ class AchievementRepository @Inject constructor(
             achievements = fetchGlobalAchievements(appId).map { ga ->
                 AchievementData(ga.name, formatAchievementName(ga.name), "", "", ga.percent)
             }.toMutableList()
+        } else {
+            // Also load any additional from global API (for games without community page)
+            val existing = achievements.map { it.name }.toSet()
+            val extras = fetchGlobalAchievements(appId).filter { it.name !in existing }
+            if (extras.isNotEmpty()) {
+                achievements += extras.map { ga ->
+                    AchievementData(ga.name, formatAchievementName(ga.name), "", "", ga.percent)
+                }
+            }
         }
 
         if (achievements.isEmpty()) return
@@ -123,20 +132,56 @@ class AchievementRepository @Inject constructor(
             if (!response.isSuccessful) return@withContext emptyList<AchievementData>()
             val html = response.body?.string() ?: ""
 
-            // Parse achievement HTML rows (first batch with proper Chinese names/descriptions/icons)
-            val rows = html.split("achieveRow")
-                .filter { it.contains("<h3>") && it.contains("<h5>") }
-            for (row in rows) {
-                val displayName = extractBetween(row, "<h3>", "</h3>").trim()
-                val description = extractBetween(row, "<h5>", "</h5>").trim()
-                val iconUrl = extractBetween(row, "<img src=\"", "\"")
-                val pctText = extractBetween(row, "achievePercent\">", "<").trim()
-                val globalPercent = pctText.replace(Regex("[^0-9.]"), "").toDoubleOrNull() ?: 0.0
+            // Try g_rgAchievements JSON first (ALL achievements with full data)
+            val gStart = html.indexOf("g_rgAchievements")
+            if (gStart > 0) {
+                val eqIdx = html.indexOf('=', gStart)
+                val bracketStart = html.indexOf('[', eqIdx)
+                if (bracketStart > 0) {
+                    var depth = 0
+                    var bracketEnd = -1
+                    for (i in bracketStart until html.length) {
+                        when (html[i]) {
+                            '[' -> depth++
+                            ']' -> { depth--; if (depth == 0) { bracketEnd = i; break } }
+                        }
+                    }
+                    if (bracketEnd > bracketStart) {
+                        val json = html.substring(bracketStart, bracketEnd + 1)
+                        try {
+                            val gson = Gson()
+                            val parsed = gson.fromJson(json, Array<CommunityAchievement>::class.java)?.toList()
+                            parsed?.forEach { ca ->
+                                if (ca.name.isNotBlank()) {
+                                    list.add(AchievementData(
+                                        name = ca.name,
+                                        displayName = ca.displayName.ifBlank { ca.name_zh.ifBlank { ca.name } },
+                                        description = ca.description.ifBlank { ca.desc_zh },
+                                        iconUrl = ca.icon,
+                                        globalPercent = ca.percent
+                                    ))
+                                }
+                            }
+                        } catch (_: Exception) { }
+                    }
+                }
+            }
 
-                if (displayName.isNotBlank()) {
-                    val internalName = displayName.replace(" ", "_")
-                        .replace(Regex("[^A-Za-z0-9_]"), "")
-                    list.add(AchievementData(internalName, displayName, description, iconUrl, globalPercent))
+            // Fallback: HTML rows
+            if (list.isEmpty()) {
+                val rows = html.split("achieveRow")
+                    .filter { it.contains("<h3>") && it.contains("<h5>") }
+                for (row in rows) {
+                    val displayName = extractBetween(row, "<h3>", "</h3>").trim()
+                    val description = extractBetween(row, "<h5>", "</h5>").trim()
+                    val iconUrl = extractBetween(row, "<img src=\"", "\"")
+                    val pctText = extractBetween(row, "achievePercent\">", "<").trim()
+                    val globalPercent = pctText.replace(Regex("[^0-9.]"), "").toDoubleOrNull() ?: 0.0
+                    if (displayName.isNotBlank()) {
+                        val internalName = displayName.replace(" ", "_")
+                            .replace(Regex("[^A-Za-z0-9_]"), "")
+                        list.add(AchievementData(internalName, displayName, description, iconUrl, globalPercent))
+                    }
                 }
             }
         } catch (_: Exception) { }
@@ -166,3 +211,13 @@ class AchievementRepository @Inject constructor(
         }
     }
 }
+
+private data class CommunityAchievement(
+    val name: String = "",
+    val displayName: String = "",
+    val description: String = "",
+    val icon: String = "",
+    val percent: Double = 0.0,
+    val name_zh: String = "",
+    val desc_zh: String = ""
+)
