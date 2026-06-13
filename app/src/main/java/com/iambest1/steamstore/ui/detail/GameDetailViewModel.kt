@@ -137,6 +137,7 @@ class GameDetailViewModel @Inject constructor(
             val price = edition.priceInCents / 100.0
             cartRepository.addToCart(userId, game.appId, edition.name, game.headerImage, price, edition.packageId)
             isActionProcessing.value = false
+            _inCartEditionIds.value = _inCartEditionIds.value + edition.packageId
             _message.emit("已添加至购物车")
         }
     }
