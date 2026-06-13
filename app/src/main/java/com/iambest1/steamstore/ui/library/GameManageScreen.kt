@@ -62,6 +62,7 @@ fun GameManageScreen(
 ) {
     val game by viewModel.game.collectAsState()
     val achievements by viewModel.achievements.collectAsState()
+    val playerCount by viewModel.playerCount.collectAsState()
 
     Scaffold(
         topBar = {
@@ -119,6 +120,24 @@ fun GameManageScreen(
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
+
+                    // Player count
+                    if (playerCount > 0) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth()
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(SteamCardBackground)
+                                .padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("👥", fontSize = 16.sp)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("当前在线", color = SteamTextMuted, fontSize = 13.sp)
+                            Spacer(modifier = Modifier.weight(1f))
+                            Text(formatPlayerCount(playerCount), color = SteamTextPrimary, fontSize = 15.sp)
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
 
                     Button(
                         onClick = { onViewInStore(g.appId) },
@@ -253,4 +272,9 @@ private fun AchievementItem(achievement: AchievementEntity) {
 private fun formatPlayTime(minutes: Long): String = when {
     minutes < 60 -> "${minutes} 分钟"
     else -> "%.1f 小时".format(minutes / 60.0)
+}
+
+private fun formatPlayerCount(count: Int): String = when {
+    count >= 10000 -> "%.1f 万".format(count / 10000.0)
+    else -> count.toString()
 }

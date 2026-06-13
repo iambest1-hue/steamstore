@@ -3,13 +3,17 @@ package com.iambest1.steamstore.ui.library
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.gson.Gson
+import com.iambest1.steamstore.data.api.model.PlayerCountResponse
 import com.iambest1.steamstore.data.local.AchievementEntity
 import com.iambest1.steamstore.data.local.OwnedGameDao
 import com.iambest1.steamstore.data.local.OwnedGameEntity
 import com.iambest1.steamstore.data.repository.AchievementRepository
 import com.iambest1.steamstore.data.repository.UserRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -17,6 +21,9 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import javax.inject.Inject
 import kotlin.random.Random
 
@@ -25,7 +32,8 @@ class GameManageViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val userRepository: UserRepository,
     private val ownedGameDao: OwnedGameDao,
-    private val achievementRepository: AchievementRepository
+    private val achievementRepository: AchievementRepository,
+    private val okHttpClient: OkHttpClient
 ) : ViewModel() {
 
     private val appId: Int = savedStateHandle["appId"] ?: 0
@@ -40,18 +48,20 @@ class GameManageViewModel @Inject constructor(
         if (userId != null) achievementRepository.getAchievements(userId, appId) else flowOf(emptyList())
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    private val _playerCount = MutableStateFlow(0)
+    val playerCount: StateFlow<Int> = _playerCount
+
     init {
         viewModelScope.launch {
             val userId = userRepository.currentUserId.first() ?: return@launch
-            // Add random play time on each view
             val game = ownedGameDao.getOwnedGame(userId, appId)
             if (game != null) {
                 val addMinutes = Random.nextLong(0, 601)
                 ownedGameDao.updatePlayTime(userId, appId, game.playTimeMinutes + addMinutes, System.currentTimeMillis())
             }
-            // Init and try unlock achievements
             achievementRepository.initAndUpdateAchievements(userId, appId)
         }
+        viewModelScope.launch { loadPlayerCount() }
     }
 
     fun loadMore() {
@@ -59,5 +69,17 @@ class GameManageViewModel @Inject constructor(
             val userId = userRepository.currentUserId.first() ?: return@launch
             achievementRepository.loadMoreAchievements(userId, appId)
         }
+    }
+
+    private suspend fun loadPlayerCount() {
+        try {
+            withContext(Dispatchers.IO) {
+                val body = okHttpClient.newCall(
+                    Request.Builder().url("https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=$appId").build()
+                ).execute().body?.string() ?: ""
+                val count = Gson().fromJson(body, PlayerCountResponse::class.java)?.response?.playerCount ?: 0
+                _playerCount.value = count
+            }
+        } catch (_: Exception) { }
     }
 }
