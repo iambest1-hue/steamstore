@@ -90,6 +90,7 @@ fun StoreScreen(
             }
             isLoading -> LoadingScreen()
             error != null -> ErrorScreen(message = error!!, onRetry = viewModel::retry)
+            else -> ErrorScreen(message = "无法加载游戏数据，请刷新", onRetry = viewModel::retry)
         }
     }
 }

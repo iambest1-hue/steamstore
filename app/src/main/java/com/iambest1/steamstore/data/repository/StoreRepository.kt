@@ -82,22 +82,15 @@ class StoreRepository @Inject constructor(
         _isLoading.value = true
         _error.value = null
 
-        // 1. Try file cache first
+        // 1. Try file cache first (instant)
         val fileCached = loadFromFile()
         if (fileCached != null) {
             cacheGames(fileCached.bannerGames)
             fileCached.sections.forEach { cacheGames(it.games) }
             _homeData.value = fileCached
-        } else {
-            // 2. No file cache → hardcoded games
-            val hardcodedGames = gameRepository.fetchGames(GameIds.allGameIds)
-            if (hardcodedGames.isNotEmpty()) {
-                cacheGames(hardcodedGames)
-                _homeData.value = buildFromHardcoded(hardcodedGames)
-            }
         }
 
-        // 3. Fetch fresh data from network
+        // 2. Fetch fresh data from network
         try {
             val freshData = fetchFromStorePage() ?: fetchFromApis()
             if (freshData != null) {
@@ -105,15 +98,17 @@ class StoreRepository @Inject constructor(
                 freshData.sections.forEach { cacheGames(it.games) }
                 _homeData.value = freshData
                 saveToFile(freshData)
+            } else if (_homeData.value == null) {
+                _error.value = "无法加载游戏数据，请检查网络后下拉刷新"
             }
         } catch (_: Exception) {
             if (_homeData.value == null) {
-                _error.value = "无法加载商店数据，请检查网络连接"
+                _error.value = "无法加载游戏数据，请检查网络后下拉刷新"
             }
         }
         _isLoading.value = false
 
-        // 4. Load yearly top games in background
+        // 3. Load yearly top games in background
         loadYearlyGames()
     }
 
