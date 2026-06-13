@@ -280,12 +280,12 @@ private fun GameDetailContent(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // 3. Price
-            PriceSection(game = game)
-            Spacer(modifier = Modifier.height(12.dp))
+            // 3. Price + 4. Action buttons (only when no editions)
+            if (game.editions.isEmpty()) {
+                PriceSection(game = game)
+                Spacer(modifier = Modifier.height(12.dp))
 
-            // 4. Action buttons
-            when {
+                when {
                 isProcessing -> {
                     Button(
                         onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth(),
@@ -352,6 +352,7 @@ private fun GameDetailContent(
                         colors = ButtonDefaults.buttonColors(containerColor = SteamButtonBlue, contentColor = SteamTextPrimary)
                     ) { Text(if (game.isFree) "免费 — 添加至购物车" else "添加至购物车") }
                 }
+            }
             }
 
             // 5. Wishlist button (for released, non-free or free, non-owned games)
