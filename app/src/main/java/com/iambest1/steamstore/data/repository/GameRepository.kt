@@ -63,7 +63,7 @@ class GameRepository @Inject constructor(
             originalPrice = if (data.isFree) "" else (price?.initialFormatted ?: ""),
             finalPrice = when {
                 data.isFree -> "免费开玩"
-                price != null -> price.finalFormatted.ifEmpty { "免费开玩" }
+                price != null -> price.finalFormatted.ifEmpty { "" }
                 else -> ""
             },
             discountPercent = price?.discountPercent ?: 0,

@@ -307,7 +307,8 @@ class StoreRepository @Inject constructor(
 
 private fun FeaturedGame.toGameInfo(): GameInfo? {
     if (name == null || headerImage == null) return null
-    val isFree = (finalPrice == null || finalPrice == 0) && (discountPercent == null || discountPercent == 0)
+    val hasPrice = finalPrice != null
+    val isFree = hasPrice && finalPrice == 0 && (discountPercent == null || discountPercent == 0)
     return GameInfo(
         appId = id,
         name = name,
@@ -316,8 +317,9 @@ private fun FeaturedGame.toGameInfo(): GameInfo? {
         isFree = isFree,
         originalPrice = if (originalPrice != null && originalPrice > 0) "¥ %.2f".format(originalPrice / 100.0) else "",
         finalPrice = when {
+            !hasPrice -> ""       // unreleased/未定价
             isFree -> "免费开玩"
-            finalPrice != null && finalPrice > 0 -> "¥ %.2f".format(finalPrice / 100.0)
+            finalPrice!! > 0 -> "¥ %.2f".format(finalPrice / 100.0)
             else -> ""
         },
         discountPercent = discountPercent ?: 0,
