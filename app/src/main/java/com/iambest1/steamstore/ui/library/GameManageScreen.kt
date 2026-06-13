@@ -28,11 +28,17 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,6 +69,9 @@ fun GameManageScreen(
     val game by viewModel.game.collectAsState()
     val achievements by viewModel.achievements.collectAsState()
     val playerCount by viewModel.playerCount.collectAsState()
+    var showRefundDialog by remember { mutableStateOf(false) }
+    var refundReason by remember { mutableStateOf("") }
+    var refundStep by remember { mutableIntStateOf(0) }
 
     Scaffold(
         topBar = {
@@ -87,8 +96,7 @@ fun GameManageScreen(
             item {
                 game?.let { g ->
                     AsyncImage(
-                        model = g.headerImage,
-                        contentDescription = g.name,
+                        model = g.headerImage, contentDescription = g.name,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxWidth().aspectRatio(460f / 215f).clip(RoundedCornerShape(4.dp))
                     )
@@ -99,35 +107,23 @@ fun GameManageScreen(
             item {
                 game?.let { g ->
                     Column(
-                        modifier = Modifier.fillMaxWidth()
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(SteamCardBackground)
-                            .padding(16.dp)
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(SteamCardBackground).padding(16.dp)
                     ) {
                         Text("游玩时间", color = SteamTextMuted, fontSize = 13.sp)
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = formatPlayTime(g.playTimeMinutes),
-                            color = SteamTextPrimary,
-                            fontSize = 24.sp
-                        )
+                        Text(formatPlayTime(g.playTimeMinutes), color = SteamTextPrimary, fontSize = 24.sp)
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "入库于 " + java.text.SimpleDateFormat("yyyy年M月d日", java.util.Locale.CHINA).format(java.util.Date(g.purchaseDate)),
-                            color = SteamTextMuted,
-                            fontSize = 12.sp
+                            "入库于 " + java.text.SimpleDateFormat("yyyy年M月d日", java.util.Locale.CHINA).format(java.util.Date(g.purchaseDate)),
+                            color = SteamTextMuted, fontSize = 12.sp
                         )
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    // Player count
                     if (playerCount > 0) {
                         Row(
-                            modifier = Modifier.fillMaxWidth()
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(SteamCardBackground)
-                                .padding(10.dp),
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(SteamCardBackground).padding(10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text("👥", fontSize = 16.sp)
@@ -141,13 +137,17 @@ fun GameManageScreen(
 
                     Button(
                         onClick = { onViewInStore(g.appId) },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(4.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = SteamButtonBlue,
-                            contentColor = SteamTextPrimary
-                        )
+                        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(4.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = SteamButtonBlue, contentColor = SteamTextPrimary)
                     ) { Text("在商店中查看") }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    OutlinedButton(
+                        onClick = { showRefundDialog = true; refundStep = 0 },
+                        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(4.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = SteamTextSecondary)
+                    ) { Text("申请退款") }
                 }
             }
 
@@ -159,15 +159,9 @@ fun GameManageScreen(
 
                 item {
                     Column(
-                        modifier = Modifier.fillMaxWidth()
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(SteamCardBackground)
-                            .padding(16.dp)
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(SteamCardBackground).padding(16.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("成就进度", color = SteamTextMuted, fontSize = 13.sp)
                             Text("$unlocked / $total", color = SteamTextPrimary, fontSize = 13.sp)
                         }
@@ -175,96 +169,95 @@ fun GameManageScreen(
                         LinearProgressIndicator(
                             progress = { progress },
                             modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
-                            color = SteamLightBlue,
-                            trackColor = SteamMediumBlue
+                            color = SteamLightBlue, trackColor = SteamMediumBlue
                         )
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "%.0f%%".format(progress * 100),
-                            color = SteamTextMuted,
-                            fontSize = 12.sp
-                        )
+                        Text("%.0f%%".format(progress * 100), color = SteamTextMuted, fontSize = 12.sp)
                     }
                 }
 
-                // Achievement title
-                item {
-                    Text("成就列表", color = SteamTextPrimary, fontSize = 16.sp, modifier = Modifier.padding(top = 8.dp))
-                }
+                item { Text("成就列表", color = SteamTextPrimary, fontSize = 16.sp, modifier = Modifier.padding(top = 8.dp)) }
 
-                // Achievement items
-                items(achievements) { achievement ->
-                    AchievementItem(achievement)
-                }
+                items(achievements) { achievement -> AchievementItem(achievement) }
 
-                // Load more button
                 item {
                     OutlinedButton(
                         onClick = { viewModel.loadMore() },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(4.dp),
+                        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(4.dp),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = SteamLightBlue)
                     ) { Text("加载更多成就") }
                 }
             }
         }
     }
+
+    if (showRefundDialog) {
+        val reasons = listOf("游戏不好玩", "买错了 / 误购", "我的设备无法运行此游戏", "游戏存在质量问题", "其他原因")
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showRefundDialog = false },
+            containerColor = SteamDarkNavy,
+            title = { Text(if (refundStep == 0) "选择退款原因" else "确认退款", color = SteamTextPrimary) },
+            text = {
+                if (refundStep == 0) {
+                    Column {
+                        reasons.forEach { reason ->
+                            OutlinedButton(
+                                onClick = { refundReason = reason; refundStep = 1 },
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                                shape = RoundedCornerShape(4.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = SteamTextSecondary)
+                            ) { Text(reason) }
+                        }
+                    }
+                } else {
+                    Column {
+                        Text("退款原因：$refundReason", color = SteamTextSecondary)
+                        Text("退款去向：Steam 钱包", color = SteamTextMuted, fontSize = 12.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                if (refundStep == 1) {
+                    TextButton(onClick = {
+                        viewModel.requestRefund(refundReason)
+                        showRefundDialog = false
+                    }) { Text("确认退款", color = SteamButtonBlue) }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRefundDialog = false }) {
+                    Text(if (refundStep == 0) "取消" else "返回", color = SteamTextMuted)
+                }
+            }
+        )
+    }
 }
 
 @Composable
 private fun AchievementItem(achievement: AchievementEntity) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(4.dp))
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp))
             .background(if (achievement.unlocked) SteamCardBackground else SteamCardBackground.copy(alpha = 0.5f))
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (achievement.iconUrl.isNotEmpty()) {
-            AsyncImage(
-                model = achievement.iconUrl,
-                contentDescription = null,
-                modifier = Modifier.size(40.dp).clip(RoundedCornerShape(4.dp))
-            )
+            AsyncImage(model = achievement.iconUrl, contentDescription = null, modifier = Modifier.size(40.dp).clip(RoundedCornerShape(4.dp)))
         } else {
-            Box(
-                modifier = Modifier.size(40.dp).clip(RoundedCornerShape(4.dp)).background(SteamMediumBlue),
-                contentAlignment = Alignment.Center
-            ) { Text("🏆", fontSize = 18.sp) }
+            Box(modifier = Modifier.size(40.dp).clip(RoundedCornerShape(4.dp)).background(SteamMediumBlue), contentAlignment = Alignment.Center) { Text("🏆", fontSize = 18.sp) }
         }
         Spacer(modifier = Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                achievement.displayName,
-                color = if (achievement.unlocked) SteamTextPrimary else SteamTextMuted,
-                fontSize = 13.sp
-            )
+            Text(achievement.displayName, color = if (achievement.unlocked) SteamTextPrimary else SteamTextMuted, fontSize = 13.sp)
             if (achievement.description.isNotEmpty()) {
-                Text(
-                    achievement.description,
-                    color = SteamTextMuted,
-                    fontSize = 11.sp,
-                    maxLines = 2,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                )
+                Text(achievement.description, color = SteamTextMuted, fontSize = 11.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
-            Text(
-                "全球 %.1f%% 的玩家已解锁".format(achievement.globalPercent),
-                color = SteamTextMuted,
-                fontSize = 11.sp
-            )
+            Text("全球 %.1f%% 的玩家已解锁".format(achievement.globalPercent), color = SteamTextMuted, fontSize = 11.sp)
         }
         if (achievement.unlocked) {
-            Box(
-                modifier = Modifier.size(24.dp).clip(CircleShape).background(Color(0xFF66CC33)),
-                contentAlignment = Alignment.Center
-            ) { Text("✓", color = Color.White, fontSize = 12.sp) }
+            Box(modifier = Modifier.size(24.dp).clip(CircleShape).background(Color(0xFF66CC33)), contentAlignment = Alignment.Center) { Text("✓", color = Color.White, fontSize = 12.sp) }
         } else {
-            Box(
-                modifier = Modifier.size(24.dp).clip(CircleShape).background(SteamMediumBlue),
-                contentAlignment = Alignment.Center
-            ) { Text("🔒", fontSize = 12.sp) }
+            Box(modifier = Modifier.size(24.dp).clip(CircleShape).background(SteamMediumBlue), contentAlignment = Alignment.Center) { Text("🔒", fontSize = 12.sp) }
         }
     }
 }

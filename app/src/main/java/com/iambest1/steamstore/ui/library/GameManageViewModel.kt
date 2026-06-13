@@ -9,11 +9,15 @@ import com.iambest1.steamstore.data.local.AchievementEntity
 import com.iambest1.steamstore.data.local.OwnedGameDao
 import com.iambest1.steamstore.data.local.OwnedGameEntity
 import com.iambest1.steamstore.data.repository.AchievementRepository
+import com.iambest1.steamstore.data.repository.LibraryRepository
+import com.iambest1.steamstore.data.repository.RefundResult
 import com.iambest1.steamstore.data.repository.UserRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -33,6 +37,7 @@ class GameManageViewModel @Inject constructor(
     private val userRepository: UserRepository,
     private val ownedGameDao: OwnedGameDao,
     private val achievementRepository: AchievementRepository,
+    private val libraryRepository: LibraryRepository,
     private val okHttpClient: OkHttpClient
 ) : ViewModel() {
 
@@ -71,14 +76,20 @@ class GameManageViewModel @Inject constructor(
         }
     }
 
+    fun requestRefund(reason: String) {
+        viewModelScope.launch {
+            val userId = userRepository.currentUserId.first() ?: return@launch
+            libraryRepository.requestRefund(userId, appId, reason)
+        }
+    }
+
     private suspend fun loadPlayerCount() {
         try {
             withContext(Dispatchers.IO) {
                 val body = okHttpClient.newCall(
                     Request.Builder().url("https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=$appId").build()
                 ).execute().body?.string() ?: ""
-                val count = Gson().fromJson(body, PlayerCountResponse::class.java)?.response?.playerCount ?: 0
-                _playerCount.value = count
+                _playerCount.value = Gson().fromJson(body, PlayerCountResponse::class.java)?.response?.playerCount ?: 0
             }
         } catch (_: Exception) { }
     }
