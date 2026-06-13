@@ -13,6 +13,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.File
@@ -29,7 +30,8 @@ class BackupViewModel @Inject constructor(
     private val ownedGameDao: OwnedGameDao,
     private val wishlistDao: WishlistDao,
     private val transactionDao: TransactionDao,
-    private val achievementDao: AchievementDao
+    private val achievementDao: AchievementDao,
+    private val sessionManager: SessionManager
 ) : ViewModel() {
 
     private val _message = MutableSharedFlow<String>()
@@ -100,7 +102,14 @@ class BackupViewModel @Inject constructor(
                 val backup = Gson().fromJson(json, BackupData::class.java)
                     ?: kotlin.run { _message.emit("文件格式错误"); return@launch }
 
-                val userId = userRepository.currentUserId.first() ?: return@launch
+                // Get or create user for import
+                var userId = userRepository.currentUserId.firstOrNull() ?: kotlin.run {
+                    val userName = backup.user?.userName ?: "导入用户"
+                    val existing = userDao.getUserByName(userName)
+                    val newId = existing?.id ?: userDao.insert(UserEntity(userName = userName))
+                    sessionManager.setCurrentUser(newId)
+                    newId
+                }
 
                 backup.user?.let { u ->
                     userDao.updateAvatar(userId, u.avatarUrl)
