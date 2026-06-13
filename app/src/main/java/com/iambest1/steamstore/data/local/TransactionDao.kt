@@ -13,4 +13,7 @@ interface TransactionDao {
 
     @Query("SELECT * FROM transactions WHERE userId = :userId ORDER BY timestamp DESC")
     fun getTransactions(userId: Long): Flow<List<TransactionEntity>>
+
+    @Query("SELECT * FROM transactions WHERE userId = :userId")
+    suspend fun getTransactionsOnce(userId: Long): List<TransactionEntity>
 }
