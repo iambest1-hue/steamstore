@@ -95,6 +95,9 @@ class GameDetailViewModel @Inject constructor(
     private val _ownedEditionIds = MutableStateFlow<Set<Int>>(emptySet())
     val ownedEditionIds: StateFlow<Set<Int>> = _ownedEditionIds
 
+    private val _inCartEditionIds = MutableStateFlow<Set<Int>>(emptySet())
+    val inCartEditionIds: StateFlow<Set<Int>> = _inCartEditionIds
+
     private val _newsItems = MutableStateFlow<List<SteamNewsItem>>(emptyList())
     val newsItems: StateFlow<List<SteamNewsItem>> = _newsItems
 
@@ -253,15 +256,20 @@ class GameDetailViewModel @Inject constructor(
                 if (game != null) {
                     val enriched = enrichWithEnglishName(game)
                     _uiState.value = UiState.Success(enriched)
-                    // Check owned editions
+                    // Check owned editions and in-cart editions
                     val userId = userRepository.currentUserId.first() ?: return@launch
                     val ownedIds = mutableSetOf<Int>()
+                    val inCartIds = mutableSetOf<Int>()
                     enriched.editions.forEach { edition ->
                         if (libraryRepository.isEditionOwned(userId, appId, edition.packageId)) {
                             ownedIds.add(edition.packageId)
                         }
+                        if (cartRepository.isEditionInCart(userId, appId, edition.packageId)) {
+                            inCartIds.add(edition.packageId)
+                        }
                     }
                     _ownedEditionIds.value = ownedIds
+                    _inCartEditionIds.value = inCartIds
                 } else if (cached == null) {
                     _uiState.value = UiState.Error("无法加载游戏详情")
                 }

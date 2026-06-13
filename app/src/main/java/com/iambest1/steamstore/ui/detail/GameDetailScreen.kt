@@ -95,6 +95,7 @@ fun GameDetailScreen(
     val helpfulReviews by viewModel.helpfulReviews.collectAsState()
     val userTags by viewModel.userTags.collectAsState()
     val ownedEditionIds by viewModel.ownedEditionIds.collectAsState()
+    val inCartEditionIds by viewModel.inCartEditionIds.collectAsState()
     val playerCount by viewModel.playerCount.collectAsState()
     val newsItems by viewModel.newsItems.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -147,6 +148,7 @@ fun GameDetailScreen(
                     playerCount = playerCount,
                     newsItems = newsItems,
                     ownedEditionIds = ownedEditionIds,
+                    inCartEditionIds = inCartEditionIds,
                     modifier = Modifier.padding(paddingValues)
                 )
             }
@@ -205,6 +207,7 @@ private fun GameDetailContent(
     playerCount: Int,
     newsItems: List<SteamNewsItem>,
     ownedEditionIds: Set<Int>,
+    inCartEditionIds: Set<Int>,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -373,7 +376,7 @@ private fun GameDetailContent(
                     EditionCard(
                         edition = edition,
                         isOwned = edition.packageId in ownedEditionIds,
-                        isInCart = isInCart,  // non-edition cart check; editions check below
+                        isInCart = edition.packageId in inCartEditionIds,
                         isProcessing = isProcessing,
                         onAddToCart = { onAddEditionToCart(edition) }
                     )

@@ -24,6 +24,8 @@ class CartRepository @Inject constructor(
 
     fun isInCart(userId: Long, appId: Int): Flow<Boolean> = cartDao.isInCart(userId, appId)
 
+    suspend fun isEditionInCart(userId: Long, appId: Int, packageId: Int): Boolean = cartDao.isEditionInCartSync(userId, appId, packageId)
+
     fun getCartCount(userId: Long): Flow<Int> = cartDao.getCartCount(userId)
 
     suspend fun addToCart(userId: Long, appId: Int, name: String, headerImage: String, price: Double, packageId: Int = 0) {

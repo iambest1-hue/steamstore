@@ -26,6 +26,9 @@ interface CartDao {
     @Query("SELECT EXISTS(SELECT 1 FROM cart_items WHERE userId = :userId AND appId = :appId AND packageId = :packageId)")
     fun isEditionInCart(userId: Long, appId: Int, packageId: Int): Flow<Boolean>
 
+    @Query("SELECT EXISTS(SELECT 1 FROM cart_items WHERE userId = :userId AND appId = :appId AND packageId = :packageId)")
+    suspend fun isEditionInCartSync(userId: Long, appId: Int, packageId: Int): Boolean
+
     @Query("SELECT COUNT(*) FROM cart_items WHERE userId = :userId")
     fun getCartCount(userId: Long): Flow<Int>
 
