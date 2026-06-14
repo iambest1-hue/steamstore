@@ -1,5 +1,7 @@
 package com.iambest1.steamstore.ui.navigation
 
+import android.view.MotionEvent
+import android.view.View
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -27,6 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.runtime.DisposableEffect
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -85,6 +89,19 @@ private fun MainContent() {
 
     val bottomTabs = listOf(Screen.Store, Screen.Library, Screen.Wishlist, Screen.Profile)
     val showBottomBar = currentDestination?.route in bottomTabs.map { it.route }
+
+    val tapViewModel = hiltViewModel<TapInterceptorViewModel>()
+    val rootView = LocalView.current
+    DisposableEffect(rootView) {
+        val listener = View.OnTouchListener { _, event ->
+            if (event.action == MotionEvent.ACTION_UP) {
+                tapViewModel.onTap()
+            }
+            false
+        }
+        rootView.setOnTouchListener(listener)
+        onDispose { rootView.setOnTouchListener(null) }
+    }
 
     Scaffold(
         bottomBar = {
@@ -225,6 +242,12 @@ private fun MainContent() {
                     onBackToStore = {
                         navController.navigate(Screen.Store.route) {
                             popUpTo(navController.graph.findStartDestination().id) { inclusive = true }
+                        }
+                    },
+                    onBackToLibrary = {
+                        navController.navigate(Screen.Library.route) {
+                            popUpTo(navController.graph.findStartDestination().id) { inclusive = false }
+                            launchSingleTop = true
                         }
                     }
                 )

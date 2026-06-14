@@ -88,7 +88,7 @@ fun GameManageScreen(
         containerColor = SteamDarkBlue
     ) { padding ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -179,14 +179,6 @@ fun GameManageScreen(
                 item { Text("成就列表", color = SteamTextPrimary, fontSize = 16.sp, modifier = Modifier.padding(top = 8.dp)) }
 
                 items(achievements) { achievement -> AchievementItem(achievement) }
-
-                item {
-                    OutlinedButton(
-                        onClick = { viewModel.loadMore() },
-                        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(4.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = SteamLightBlue)
-                    ) { Text("加载更多成就") }
-                }
             }
         }
     }

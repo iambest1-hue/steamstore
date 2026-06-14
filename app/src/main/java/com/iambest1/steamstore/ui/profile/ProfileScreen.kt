@@ -36,6 +36,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -73,6 +75,9 @@ fun ProfileScreen(
     viewModel: ProfileViewModel = hiltViewModel()
 ) {
     val user by viewModel.user.collectAsState()
+    val playTimeConfig by viewModel.playTimeConfig.collectAsState()
+    var sliderMin by remember(playTimeConfig) { mutableStateOf(playTimeConfig.minMinutes) }
+    var sliderMax by remember(playTimeConfig) { mutableStateOf(playTimeConfig.maxMinutes) }
     var showAvatarPicker by remember { mutableStateOf(false) }
     val snackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
 
@@ -243,6 +248,83 @@ fun ProfileScreen(
             ) {
                 Text("保存设置")
             }
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // Play time simulation settings
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .background(SteamMediumBlue)
+                .padding(20.dp)
+        ) {
+            Text("游戏时长模拟", color = SteamTextPrimary, fontSize = 16.sp)
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                "点击任意界面随机增加某款游戏的时长",
+                color = SteamTextMuted, fontSize = 12.sp
+            )
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Min slider
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("最小增加", color = SteamTextSecondary, fontSize = 14.sp)
+                Text(
+                    "${sliderMin} 分钟",
+                    color = SteamTextPrimary,
+                    fontSize = 14.sp
+                )
+            }
+            Slider(
+                value = sliderMin.toFloat(),
+                onValueChange = { v ->
+                    val intVal = v.toInt().coerceAtMost(sliderMax - 1)
+                    sliderMin = intVal
+                    viewModel.updatePlayTimeConfig(intVal, sliderMax)
+                },
+                valueRange = 0f..600f,
+                steps = 599,
+                colors = SliderDefaults.colors(
+                    thumbColor = SteamLightBlue,
+                    activeTrackColor = SteamLightBlue,
+                    inactiveTrackColor = SteamDarkNavy
+                )
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Max slider
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("最大增加", color = SteamTextSecondary, fontSize = 14.sp)
+                Text(
+                    "${sliderMax} 分钟",
+                    color = SteamTextPrimary,
+                    fontSize = 14.sp
+                )
+            }
+            Slider(
+                value = sliderMax.toFloat(),
+                onValueChange = { v ->
+                    val intVal = v.toInt().coerceAtLeast(sliderMin + 1)
+                    sliderMax = intVal
+                    viewModel.updatePlayTimeConfig(sliderMin, intVal)
+                },
+                valueRange = 0f..600f,
+                steps = 599,
+                colors = SliderDefaults.colors(
+                    thumbColor = SteamLightBlue,
+                    activeTrackColor = SteamLightBlue,
+                    inactiveTrackColor = SteamDarkNavy
+                )
+            )
         }
 
         Spacer(modifier = Modifier.height(24.dp))

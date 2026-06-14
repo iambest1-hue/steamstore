@@ -8,7 +8,7 @@ data class UserEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val userName: String,
     val avatarUrl: String = "",
-    val balance: Double = 1000.0,
+    val balance: Double = 10000.0,
     val autoTopUpAmount: Double = 200.0,
     val autoTopUpFrequency: String = "weekly", // "weekly" or "monthly"
     val lastTopUpTime: Long = System.currentTimeMillis(),

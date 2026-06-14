@@ -24,6 +24,9 @@ interface AchievementDao {
     @Query("SELECT * FROM achievements WHERE userId = :userId AND appId = :appId")
     suspend fun getAllAchievements(userId: Long, appId: Int): List<AchievementEntity>
 
+    @Query("DELETE FROM achievements WHERE userId = :userId AND appId = :appId AND name IN (:names)")
+    suspend fun deleteByNames(userId: Long, appId: Int, names: List<String>)
+
     @Query("UPDATE achievements SET unlocked = 1, unlockTime = :time WHERE userId = :userId AND appId = :appId AND name = :name")
     suspend fun unlock(userId: Long, appId: Int, name: String, time: Long)
 
