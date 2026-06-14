@@ -63,10 +63,10 @@ class GameRepository @Inject constructor(
             isFree = !comingSoon && data.isFree,
             originalPrice = if (data.isFree || comingSoon) "" else (price?.initialFormatted ?: ""),
             finalPrice = when {
-                comingSoon -> ""
+                comingSoon -> "未定价"
                 data.isFree -> "免费开玩"
-                price != null -> price.finalFormatted.ifEmpty { "" }
-                else -> ""
+                price != null -> price.finalFormatted.ifEmpty { "未定价" }
+                else -> "未定价"
             },
             discountPercent = price?.discountPercent ?: 0,
             screenshots = data.screenshots?.map { it.pathFull } ?: emptyList(),
@@ -78,7 +78,10 @@ class GameRepository @Inject constructor(
             developers = data.developers ?: emptyList(),
             genres = data.genres?.mapNotNull { it.description } ?: emptyList(),
             categories = data.categories?.mapNotNull { it.description } ?: emptyList(),
-            supportedLanguages = stripHtml(data.supportedLanguages ?: ""),
+            supportedLanguages = data.supportedLanguages?.let { raw ->
+                val withBreaks = raw.replace(Regex("<br\\s*/?>", RegexOption.IGNORE_CASE), "\n")
+                stripHtml(withBreaks)
+            } ?: "",
             website = data.website ?: "",
             metacriticScore = data.metacritic?.score ?: 0,
             recommendationCount = data.recommendations?.total ?: 0,

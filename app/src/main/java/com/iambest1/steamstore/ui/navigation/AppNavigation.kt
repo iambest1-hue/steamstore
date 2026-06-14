@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Store
@@ -49,6 +50,7 @@ import com.iambest1.steamstore.ui.library.GameManageScreen
 import com.iambest1.steamstore.ui.library.LibraryScreen
 import com.iambest1.steamstore.ui.login.LoginScreen
 import com.iambest1.steamstore.ui.profile.ProfileScreen
+import com.iambest1.steamstore.ui.records.RecordsScreen
 import com.iambest1.steamstore.ui.search.SearchScreen
 import com.iambest1.steamstore.ui.store.CategoryGamesScreen
 import com.iambest1.steamstore.ui.store.CategoryViewModel
@@ -64,6 +66,7 @@ import com.iambest1.steamstore.ui.theme.SteamTextPrimary
 sealed class Screen(val route: String, val label: String, val icon: ImageVector) {
     data object Store : Screen("store", "商店", Icons.Filled.Store)
     data object Library : Screen("library", "库", Icons.Filled.PlayArrow)
+    data object Records : Screen("records", "记录", Icons.Filled.History)
     data object Wishlist : Screen("wishlist", "心愿单", Icons.Filled.FavoriteBorder)
     data object Profile : Screen("profile", "个人资料", Icons.Filled.Person)
 }
@@ -87,7 +90,7 @@ private fun MainContent() {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
 
-    val bottomTabs = listOf(Screen.Store, Screen.Library, Screen.Wishlist, Screen.Profile)
+    val bottomTabs = listOf(Screen.Store, Screen.Library, Screen.Records, Screen.Wishlist, Screen.Profile)
     val showBottomBar = currentDestination?.route in bottomTabs.map { it.route }
 
     val tapViewModel = hiltViewModel<TapInterceptorViewModel>()
@@ -143,7 +146,9 @@ private fun MainContent() {
         NavHost(
             navController = navController,
             startDestination = Screen.Store.route,
-            modifier = Modifier.padding(innerPadding)
+            modifier = Modifier.padding(
+                bottom = innerPadding.calculateBottomPadding()
+            )
         ) {
             composable(Screen.Store.route) {
                 StoreScreen(
@@ -156,6 +161,9 @@ private fun MainContent() {
                 LibraryScreen(
                     onGameClick = { appId -> navController.navigate("game-manage/$appId") }
                 )
+            }
+            composable(Screen.Records.route) {
+                RecordsScreen()
             }
             composable(Screen.Wishlist.route) {
                 WishlistScreen(

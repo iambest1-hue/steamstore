@@ -8,6 +8,9 @@ import com.iambest1.steamstore.data.api.model.PlayerCountResponse
 import com.iambest1.steamstore.data.local.AchievementEntity
 import com.iambest1.steamstore.data.local.OwnedGameDao
 import com.iambest1.steamstore.data.local.OwnedGameEntity
+import com.iambest1.steamstore.data.local.PlayTimeConfigManager
+import com.iambest1.steamstore.data.local.PlayTimeLogDao
+import com.iambest1.steamstore.data.local.PlayTimeLogEntity
 import com.iambest1.steamstore.data.repository.AchievementRepository
 import com.iambest1.steamstore.data.repository.LibraryRepository
 import com.iambest1.steamstore.data.repository.RefundResult
@@ -38,7 +41,9 @@ class GameManageViewModel @Inject constructor(
     private val ownedGameDao: OwnedGameDao,
     private val achievementRepository: AchievementRepository,
     private val libraryRepository: LibraryRepository,
-    private val okHttpClient: OkHttpClient
+    private val okHttpClient: OkHttpClient,
+    private val playTimeLogDao: PlayTimeLogDao,
+    private val playTimeConfigManager: PlayTimeConfigManager
 ) : ViewModel() {
 
     private val appId: Int = savedStateHandle["appId"] ?: 0
@@ -61,19 +66,30 @@ class GameManageViewModel @Inject constructor(
             val userId = userRepository.currentUserId.first() ?: return@launch
             val game = ownedGameDao.getOwnedGame(userId, appId)
             if (game != null) {
-                val addMinutes = Random.nextLong(0, 601)
-                ownedGameDao.updatePlayTime(userId, appId, game.playTimeMinutes + addMinutes, System.currentTimeMillis())
+                val config = playTimeConfigManager.config.first()
+                val addMinutes = if (config.maxMinutes > config.minMinutes) {
+                    config.minMinutes + Random.nextInt(config.maxMinutes - config.minMinutes + 1)
+                } else {
+                    config.minMinutes
+                }
+                val newTotal = game.playTimeMinutes + addMinutes
+                ownedGameDao.updatePlayTime(userId, appId, newTotal, System.currentTimeMillis())
+                if (addMinutes > 0) {
+                    achievementRepository.initAndUpdateAchievements(userId, appId)
+                    playTimeLogDao.insert(
+                        PlayTimeLogEntity(
+                            userId = userId,
+                            appId = appId,
+                            addedMinutes = addMinutes,
+                            totalMinutes = newTotal,
+                            timestamp = System.currentTimeMillis()
+                        )
+                    )
+                }
             }
             achievementRepository.initAndUpdateAchievements(userId, appId)
         }
         viewModelScope.launch { loadPlayerCount() }
-    }
-
-    fun loadMore() {
-        viewModelScope.launch {
-            val userId = userRepository.currentUserId.first() ?: return@launch
-            achievementRepository.loadMoreAchievements(userId, appId)
-        }
     }
 
     fun requestRefund(reason: String) {

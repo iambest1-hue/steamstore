@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -63,6 +64,8 @@ import com.iambest1.steamstore.ui.theme.SteamMediumBlue
 import com.iambest1.steamstore.ui.theme.SteamTextMuted
 import com.iambest1.steamstore.ui.theme.SteamTextPrimary
 import com.iambest1.steamstore.ui.theme.SteamTextSecondary
+import com.iambest1.steamstore.ui.theme.SteamCardBackground
+import com.iambest1.steamstore.data.repository.UnlockedAchievementRecord
 import com.iambest1.steamstore.util.SteamAvatars
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -87,7 +90,7 @@ fun ProfileScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(SteamDarkBlue)) {
+    Box(modifier = Modifier.fillMaxSize().background(SteamDarkBlue).statusBarsPadding()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -378,6 +381,46 @@ fun ProfileScreen(
             }
         }
 
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // Achievement records
+        val records by viewModel.achievementRecords.collectAsState()
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .background(SteamMediumBlue)
+                .padding(16.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("成就记录（${records.size}）", color = SteamTextPrimary, fontSize = 16.sp)
+                androidx.compose.material3.TextButton(onClick = { viewModel.refreshAchievementRecords() }) {
+                    Text("刷新", color = SteamLightBlue, fontSize = 13.sp)
+                }
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Text("每次增加时长可概率解锁成就", color = SteamTextMuted, fontSize = 12.sp)
+            Spacer(modifier = Modifier.height(12.dp))
+
+            if (records.isEmpty()) {
+                Text(
+                    "尚无成就记录，增加游戏时长可概率解锁",
+                    color = SteamTextSecondary,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(vertical = 16.dp)
+                )
+            } else {
+                records.take(50).forEach { record ->
+                    AchievementRecordCard(record = record)
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+            }
+        }
+
         Spacer(modifier = Modifier.height(12.dp))
 
         Text(
@@ -459,4 +502,68 @@ private fun getNextTopUpText(lastTopUpTime: Long, frequency: String): String {
     }
     val sdf = SimpleDateFormat("M月d日", Locale.CHINA)
     return sdf.format(Date(nextTime))
+}
+
+@Composable
+private fun AchievementRecordCard(record: UnlockedAchievementRecord) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(4.dp))
+            .background(SteamCardBackground)
+            .padding(10.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        // Game header image
+        AsyncImage(
+            model = record.gameHeaderImage,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(56.dp, 32.dp)
+                .clip(RoundedCornerShape(2.dp))
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(record.gameName, color = SteamTextMuted, fontSize = 11.sp)
+            Spacer(modifier = Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (record.achievementIconUrl.isNotEmpty()) {
+                    AsyncImage(
+                        model = record.achievementIconUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                } else {
+                    Text("🏆", fontSize = 16.sp)
+                    Spacer(modifier = Modifier.width(6.dp))
+                }
+                Text(
+                    record.achievementDisplayName,
+                    color = SteamTextPrimary,
+                    fontSize = 13.sp
+                )
+            }
+            if (record.achievementDescription.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    record.achievementDescription,
+                    color = SteamTextSecondary,
+                    fontSize = 11.sp
+                )
+            }
+            Spacer(modifier = Modifier.height(2.dp))
+            val dateStr = remember(record.unlockTime) {
+                if (record.unlockTime > 0) {
+                    SimpleDateFormat("yyyy年M月d日 HH:mm", Locale.CHINA)
+                        .format(Date(record.unlockTime))
+                } else ""
+            }
+            if (dateStr.isNotEmpty()) {
+                Text(dateStr, color = SteamTextMuted, fontSize = 10.sp)
+            }
+        }
+    }
 }

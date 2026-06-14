@@ -4,6 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.iambest1.steamstore.data.local.OwnedGameDao
 import com.iambest1.steamstore.data.local.OwnedGameEntity
+import com.iambest1.steamstore.data.local.PlayTimeConfigManager
+import com.iambest1.steamstore.data.local.PlayTimeLogDao
+import com.iambest1.steamstore.data.local.PlayTimeLogEntity
 import com.iambest1.steamstore.data.repository.AchievementRepository
 import com.iambest1.steamstore.data.repository.LibraryRepository
 import com.iambest1.steamstore.data.repository.UserRepository
@@ -24,7 +27,9 @@ class LibraryViewModel @Inject constructor(
     private val userRepository: UserRepository,
     private val libraryRepository: LibraryRepository,
     private val ownedGameDao: OwnedGameDao,
-    private val achievementRepository: AchievementRepository
+    private val achievementRepository: AchievementRepository,
+    private val playTimeLogDao: PlayTimeLogDao,
+    private val playTimeConfigManager: PlayTimeConfigManager
 ) : ViewModel() {
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -39,15 +44,30 @@ class LibraryViewModel @Inject constructor(
     private suspend fun updatePlayTimes() {
         val userId = userRepository.currentUserId.first() ?: return
         val gamesList = libraryRepository.getOwnedGamesOnce(userId)
+        if (gamesList.isEmpty()) return
         val now = System.currentTimeMillis()
+        val config = playTimeConfigManager.config.first()
 
         for (game in gamesList) {
-            val addMinutes = Random.nextLong(0, 601)
+            val addMinutes = if (config.maxMinutes > config.minMinutes) {
+                config.minMinutes + Random.nextInt(config.maxMinutes - config.minMinutes + 1)
+            } else {
+                config.minMinutes
+            }
             val newTotal = game.playTimeMinutes + addMinutes
             ownedGameDao.updatePlayTime(userId, game.appId, newTotal, now)
 
             if (addMinutes > 0) {
                 achievementRepository.initAndUpdateAchievements(userId, game.appId)
+                playTimeLogDao.insert(
+                    PlayTimeLogEntity(
+                        userId = userId,
+                        appId = game.appId,
+                        addedMinutes = addMinutes,
+                        totalMinutes = newTotal,
+                        timestamp = now
+                    )
+                )
             }
         }
     }

@@ -271,7 +271,11 @@ private fun SearchResultItem(item: SearchItem, onClick: () -> Unit) {
                     Spacer(modifier = Modifier.width(4.dp))
                 }
                 Text(
-                    text = if (price == null || price.finalPrice == 0) "免费开玩" else formatPrice(price.finalPrice),
+                    text = when {
+                        price == null -> "未定价"
+                        price.finalPrice == 0 -> "免费开玩"
+                        else -> formatPrice(price.finalPrice)
+                    },
                     color = SteamTextPrimary, fontSize = 12.sp
                 )
             }

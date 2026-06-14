@@ -2,8 +2,11 @@ package com.iambest1.steamstore.di
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.iambest1.steamstore.data.local.AchievementDao
 import com.iambest1.steamstore.data.local.AppDatabase
+import com.iambest1.steamstore.data.local.PlayTimeLogDao
 import com.iambest1.steamstore.data.local.CartDao
 import com.iambest1.steamstore.data.local.OwnedGameDao
 import com.iambest1.steamstore.data.local.TransactionDao
@@ -16,6 +19,21 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
+private val MIGRATION_11_12 = object : Migration(11, 12) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        database.execSQL("""
+            CREATE TABLE IF NOT EXISTS play_time_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                userId INTEGER NOT NULL,
+                appId INTEGER NOT NULL,
+                addedMinutes INTEGER NOT NULL,
+                totalMinutes INTEGER NOT NULL,
+                timestamp INTEGER NOT NULL
+            )
+        """)
+    }
+}
+
 @Module
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
@@ -27,7 +45,7 @@ object DatabaseModule {
             context,
             AppDatabase::class.java,
             "steam_store.db"
-        ).fallbackToDestructiveMigration().build()
+        ).addMigrations(MIGRATION_11_12).fallbackToDestructiveMigration().build()
     }
 
     @Provides
@@ -58,5 +76,10 @@ object DatabaseModule {
     @Provides
     fun provideAchievementDao(database: AppDatabase): AchievementDao {
         return database.achievementDao()
+    }
+
+    @Provides
+    fun providePlayTimeLogDao(database: AppDatabase): PlayTimeLogDao {
+        return database.playTimeLogDao()
     }
 }

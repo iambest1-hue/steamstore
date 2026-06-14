@@ -26,6 +26,17 @@ data class AchievementData(
     val globalPercent: Double
 )
 
+data class UnlockedAchievementRecord(
+    val appId: Int,
+    val gameName: String,
+    val gameHeaderImage: String,
+    val achievementName: String,
+    val achievementDisplayName: String,
+    val achievementDescription: String,
+    val achievementIconUrl: String,
+    val unlockTime: Long
+)
+
 internal data class AchievementMetadataResult(
     val achievements: List<AchievementData>,
     val hasApiNames: Boolean
@@ -39,6 +50,25 @@ class AchievementRepository @Inject constructor(
 ) {
     fun getAchievements(userId: Long, appId: Int): Flow<List<AchievementEntity>> {
         return achievementDao.getAchievements(userId, appId)
+    }
+
+    suspend fun getUnlockedRecords(userId: Long): List<UnlockedAchievementRecord> {
+        val unlocked = achievementDao.getUnlockedAchievements(userId)
+        if (unlocked.isEmpty()) return emptyList()
+        val games = ownedGameDao.getGamesByUserOnce(userId).associateBy { it.appId }
+        return unlocked.map { a ->
+            val game = games[a.appId]
+            UnlockedAchievementRecord(
+                appId = a.appId,
+                gameName = game?.name ?: "未知游戏",
+                gameHeaderImage = game?.headerImage ?: "",
+                achievementName = a.name,
+                achievementDisplayName = a.displayName.ifBlank { a.name },
+                achievementDescription = a.description,
+                achievementIconUrl = a.iconUrl,
+                unlockTime = a.unlockTime
+            )
+        }
     }
 
     suspend fun initAndUpdateAchievements(userId: Long, appId: Int) {

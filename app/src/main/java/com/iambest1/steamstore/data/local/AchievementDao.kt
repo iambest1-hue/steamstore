@@ -30,6 +30,9 @@ interface AchievementDao {
     @Query("UPDATE achievements SET unlocked = 1, unlockTime = :time WHERE userId = :userId AND appId = :appId AND name = :name")
     suspend fun unlock(userId: Long, appId: Int, name: String, time: Long)
 
+    @Query("SELECT * FROM achievements WHERE userId = :userId AND unlocked = 1 ORDER BY unlockTime DESC")
+    suspend fun getUnlockedAchievements(userId: Long): List<AchievementEntity>
+
     @Query("SELECT COUNT(*) FROM achievements WHERE userId = :userId AND appId = :appId AND unlocked = 1")
     suspend fun getUnlockedCount(userId: Long, appId: Int): Int
 }

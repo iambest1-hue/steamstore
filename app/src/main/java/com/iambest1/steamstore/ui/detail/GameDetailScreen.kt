@@ -17,15 +17,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
@@ -64,6 +68,7 @@ import com.iambest1.steamstore.data.repository.RefundResult
 import com.iambest1.steamstore.ui.components.ErrorScreen
 import com.iambest1.steamstore.ui.components.LoadingScreen
 import com.iambest1.steamstore.ui.components.UiState
+import com.iambest1.steamstore.ui.navigation.CartFabViewModel
 import com.iambest1.steamstore.ui.theme.SteamButtonBlue
 import com.iambest1.steamstore.ui.theme.SteamCardBackground
 import com.iambest1.steamstore.ui.theme.SteamDarkBlue
@@ -106,9 +111,35 @@ fun GameDetailScreen(
         viewModel.message.collect { snackbarHostState.showSnackbar(it) }
     }
 
+    val cartFabViewModel = hiltViewModel<CartFabViewModel>()
+    val cartCount by cartFabViewModel.cartCount.collectAsState()
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        containerColor = SteamDarkBlue
+        containerColor = SteamDarkBlue,
+        floatingActionButton = {
+            if (onNavigateToCart != null) {
+                Box {
+                    FloatingActionButton(
+                        onClick = onNavigateToCart,
+                        containerColor = SteamButtonBlue,
+                        contentColor = SteamTextPrimary,
+                        shape = CircleShape,
+                        modifier = Modifier.size(52.dp)
+                    ) {
+                        Icon(Icons.Filled.ShoppingCart, contentDescription = "购物车", modifier = Modifier.size(24.dp))
+                    }
+                    if (cartCount > 0) {
+                        Badge(
+                            modifier = Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp),
+                            containerColor = Color(0xFFFF4444)
+                        ) {
+                            Text(cartCount.toString(), fontSize = 10.sp)
+                        }
+                    }
+                }
+            }
+        }
     ) { paddingValues ->
         val bottomPadding = paddingValues.calculateBottomPadding()
         when (val state = uiState) {
@@ -516,9 +547,9 @@ private fun GameDetailContent(
             if (game.supportedLanguages.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(12.dp))
                 DetailCard {
-                    Text("支持的语言", color = SteamTextPrimary, fontSize = 13.sp)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(game.supportedLanguages, color = SteamTextMuted, fontSize = 12.sp, lineHeight = 17.sp)
+                    Text("支持的语言", color = SteamTextPrimary, fontSize = 14.sp)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    LanguageSupportTable(rawText = game.supportedLanguages)
                 }
             }
 
@@ -1045,4 +1076,151 @@ private fun NewsCard(news: SteamNewsItem) {
 private fun formatPlayerCount(count: Int): String = when {
     count >= 10000 -> "%.1f 万".format(count / 10000.0)
     else -> count.toString()
+}
+
+// ---- Language support table (split by category) ----
+
+private data class LangSection(val category: String, val languages: List<String>)
+
+private fun parseLanguageSections(raw: String): List<LangSection> {
+    val lines = raw.lines().map { it.trim() }.filter { it.isNotEmpty() }
+    if (lines.isEmpty()) return emptyList()
+
+    val sections = lines.mapNotNull { line ->
+        val colonIdx = line.indexOf(": ")
+        if (colonIdx > 0) {
+            val cat = line.substring(0, colonIdx).trim()
+            val langs = line.substring(colonIdx + 2).trim()
+                .split(Regex(",\\s*"))
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .map { translateLanguageName(it) }
+            if (langs.isNotEmpty()) LangSection(cat, langs) else null
+        } else {
+            // No colon — treat the whole line as a flat comma list
+            val items = line.split(Regex(",\\s*")).map { it.trim() }.filter { it.isNotEmpty() }
+            if (items.isNotEmpty()) LangSection("", items) else null
+        }
+    }
+    return sections
+}
+
+private fun translateLangCategory(cat: String): String = when (cat) {
+    "Interface" -> "界面"
+    "Full Audio" -> "音频"
+    "Subtitles" -> "字幕"
+    else -> cat
+}
+
+private fun translateLanguageName(name: String): String = when (name) {
+    "English" -> "英语"
+    "French" -> "法语"
+    "Italian" -> "意大利语"
+    "German" -> "德语"
+    "Spanish - Spain" -> "西班牙语"
+    "Spanish" -> "西班牙语"
+    "Japanese" -> "日语"
+    "Portuguese - Portugal" -> "葡萄牙语"
+    "Portuguese - Brazil" -> "巴西葡萄牙语"
+    "Russian" -> "俄语"
+    "Korean" -> "韩语"
+    "Simplified Chinese" -> "简体中文"
+    "Traditional Chinese" -> "繁体中文"
+    "Thai" -> "泰语"
+    "Turkish" -> "土耳其语"
+    "Ukrainian" -> "乌克兰语"
+    "Bulgarian" -> "保加利亚语"
+    "Czech" -> "捷克语"
+    "Danish" -> "丹麦语"
+    "Dutch" -> "荷兰语"
+    "Finnish" -> "芬兰语"
+    "Greek" -> "希腊语"
+    "Hungarian" -> "匈牙利语"
+    "Norwegian" -> "挪威语"
+    "Polish" -> "波兰语"
+    "Romanian" -> "罗马尼亚语"
+    "Swedish" -> "瑞典语"
+    "Vietnamese" -> "越南语"
+    "Arabic" -> "阿拉伯语"
+    "Hindi" -> "印地语"
+    "Indonesian" -> "印尼语"
+    "Malay" -> "马来语"
+    "Croatian" -> "克罗地亚语"
+    "Hebrew" -> "希伯来语"
+    "Latvian" -> "拉脱维亚语"
+    "Lithuanian" -> "立陶宛语"
+    "Portuguese" -> "葡萄牙语"
+    "Serbian" -> "塞尔维亚语"
+    "Slovak" -> "斯洛伐克语"
+    "Slovenian" -> "斯洛文尼亚语"
+    "Catalan" -> "加泰罗尼亚语"
+    "Estonian" -> "爱沙尼亚语"
+    "Icelandic" -> "冰岛语"
+    "Macedonian" -> "马其顿语"
+    "Mongolian" -> "蒙古语"
+    "Persian" -> "波斯语"
+    "Afrikaans" -> "南非荷兰语"
+    "Albanian" -> "阿尔巴尼亚语"
+    "Basque" -> "巴斯克语"
+    "Belarusian" -> "白俄罗斯语"
+    "Galician" -> "加利西亚语"
+    "Georgian" -> "格鲁吉亚语"
+    "Irish" -> "爱尔兰语"
+    "Kazakh" -> "哈萨克语"
+    "Kyrgyz" -> "吉尔吉斯语"
+    "Luxembourgish" -> "卢森堡语"
+    "Maltese" -> "马耳他语"
+    "Tajik" -> "塔吉克语"
+    "Tatar" -> "鞑靼语"
+    "Telugu" -> "泰卢固语"
+    "Tamil" -> "泰米尔语"
+    "Urdu" -> "乌尔都语"
+    "Uzbek" -> "乌兹别克语"
+    "Welsh" -> "威尔士语"
+    else -> name
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun LanguageSupportTable(rawText: String) {
+    val sections = remember(rawText) { parseLanguageSections(rawText) }
+
+    if (sections.isEmpty()) {
+        Text(rawText, color = SteamTextMuted, fontSize = 12.sp)
+        return
+    }
+
+    sections.forEach { section ->
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            if (section.category.isNotEmpty()) {
+                Text(
+                    text = translateLangCategory(section.category),
+                    color = SteamTextPrimary,
+                    fontSize = 12.sp,
+                    modifier = Modifier.width(56.dp)
+                )
+            }
+            androidx.compose.foundation.layout.FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                section.languages.forEach { lang ->
+                    Box(
+                        modifier = Modifier
+                            .background(SteamMediumBlue, RoundedCornerShape(10.dp))
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                    ) {
+                        Text(lang, color = SteamTextSecondary, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+    }
 }

@@ -271,10 +271,10 @@ class StoreRepository @Inject constructor(
                 isFree = isFree,
                 originalPrice = if (comingSoon) "" else originalPrice,
                 finalPrice = when {
-                    comingSoon -> ""
+                    comingSoon -> "未定价"
                     isFree -> "免费开玩"
                     finalPrice.isNotEmpty() -> finalPrice
-                    else -> ""
+                    else -> "未定价"
                 },
                 discountPercent = if (comingSoon) 0 else discountPct,
                 screenshots = emptyList(),
@@ -321,7 +321,7 @@ class StoreRepository @Inject constructor(
             ?.takeIf { it.isNotEmpty() }
             ?.let { sections.add(StoreSection("热销商品", it)) }
 
-        categories?.comingSoon?.items?.mapNotNull { it.toGameInfo() }
+        categories?.comingSoon?.items?.mapNotNull { it.toGameInfo(comingSoon = true) }
             ?.takeIf { it.isNotEmpty() }
             ?.let { sections.add(StoreSection("即将推出", it)) }
 
@@ -332,26 +332,28 @@ class StoreRepository @Inject constructor(
     }
 }
 
-private fun FeaturedGame.toGameInfo(): GameInfo? {
+private fun FeaturedGame.toGameInfo(comingSoon: Boolean = false): GameInfo? {
     if (name == null || headerImage == null) return null
     val hasPrice = finalPrice != null
-    val isFree = hasPrice && finalPrice == 0 && (discountPercent == null || discountPercent == 0)
+    val isFree = !comingSoon && hasPrice && finalPrice == 0 && (discountPercent == null || discountPercent == 0)
     return GameInfo(
         appId = id,
         name = name,
         shortDescription = "",
         headerImage = headerImage,
         isFree = isFree,
-        originalPrice = if (originalPrice != null && originalPrice > 0) "¥ %.2f".format(originalPrice / 100.0) else "",
+        originalPrice = if (comingSoon) "" else if (originalPrice != null && originalPrice > 0) "¥ %.2f".format(originalPrice / 100.0) else "",
         finalPrice = when {
-            !hasPrice -> ""       // unreleased/未定价
+            comingSoon -> "未定价"
+            !hasPrice -> "未定价"
             isFree -> "免费开玩"
             finalPrice!! > 0 -> "¥ %.2f".format(finalPrice / 100.0)
-            else -> ""
+            else -> "未定价"
         },
-        discountPercent = discountPercent ?: 0,
+        discountPercent = if (comingSoon) 0 else (discountPercent ?: 0),
         screenshots = emptyList(),
         publishers = emptyList(),
-        releaseDate = ""
+        releaseDate = "",
+        comingSoon = comingSoon
     )
 }
