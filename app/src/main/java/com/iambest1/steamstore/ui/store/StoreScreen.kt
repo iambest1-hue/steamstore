@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -32,7 +33,9 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -68,6 +71,7 @@ fun StoreScreen(
     val isLoadingMore by viewModel.isLoadingMore.collectAsState()
     val isRefreshing by viewModel.isRefreshing.collectAsState()
     val error by viewModel.error.collectAsState()
+    val hasMoreYearlyGames by viewModel.hasMoreYearlyGames.collectAsState()
 
     Box(
         modifier = Modifier.fillMaxSize().background(SteamDarkBlue).statusBarsPadding()
@@ -85,7 +89,9 @@ fun StoreScreen(
                         onGameClick = onGameClick,
                         onSearchClick = onSearchClick,
                         onViewMore = onViewMore,
-                        isLoadingMore = isLoadingMore
+                        isLoadingMore = isLoadingMore,
+                        hasMoreYearlyGames = hasMoreYearlyGames,
+                        onLoadMore = viewModel::loadMoreYearly
                     )
                 }
             }
@@ -102,9 +108,28 @@ private fun StoreContent(
     onGameClick: (Int) -> Unit,
     onSearchClick: () -> Unit,
     onViewMore: (Int) -> Unit,
-    isLoadingMore: Boolean
+    isLoadingMore: Boolean,
+    hasMoreYearlyGames: Boolean,
+    onLoadMore: () -> Unit
 ) {
+    val listState = rememberLazyListState()
+
+    val shouldLoadMore by remember {
+        derivedStateOf {
+            val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            val totalItems = listState.layoutInfo.totalItemsCount
+            hasMoreYearlyGames && totalItems > 0 && lastVisible >= totalItems - 2
+        }
+    }
+
+    LaunchedEffect(shouldLoadMore) {
+        if (shouldLoadMore) {
+            onLoadMore()
+        }
+    }
+
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 16.dp)
     ) {
@@ -144,20 +169,26 @@ private fun StoreContent(
             }
         }
 
-        if (isLoadingMore) {
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    androidx.compose.material3.CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        color = SteamLightBlue,
-                        strokeWidth = 2.dp
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text("正在加载更多...", color = SteamTextMuted, fontSize = 13.sp)
+        // Footer
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                when {
+                    isLoadingMore -> {
+                        androidx.compose.material3.CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            color = SteamLightBlue,
+                            strokeWidth = 2.dp
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text("正在加载更多...", color = SteamTextMuted, fontSize = 13.sp)
+                    }
+                    !hasMoreYearlyGames -> {
+                        Text("没有更多了", color = SteamTextMuted, fontSize = 13.sp)
+                    }
                 }
             }
         }

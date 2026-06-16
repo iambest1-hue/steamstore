@@ -184,7 +184,7 @@ fun ProfileScreen(
                 .background(SteamMediumBlue)
                 .padding(20.dp)
         ) {
-            Text("自动到账设置", color = SteamTextPrimary, fontSize = 16.sp)
+            Text("每天自动到账", color = SteamTextPrimary, fontSize = 16.sp)
             Spacer(modifier = Modifier.height(16.dp))
 
             // Amount
@@ -194,7 +194,7 @@ fun ProfileScreen(
             OutlinedTextField(
                 value = amountText,
                 onValueChange = { amountText = it.filter { c -> c.isDigit() } },
-                label = { Text("每次到账金额（¥，上限1000）") },
+                label = { Text("每天可支配的零花钱（元），上限1000") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth(),
@@ -239,7 +239,7 @@ fun ProfileScreen(
             Text("游戏时长模拟", color = SteamTextPrimary, fontSize = 16.sp)
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                "点击任意界面随机增加某款游戏的时长",
+                "游戏时长的增加是随机数，同时会随机触发游戏成就的解锁",
                 color = SteamTextMuted, fontSize = 12.sp
             )
             Spacer(modifier = Modifier.height(20.dp))

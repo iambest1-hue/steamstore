@@ -53,6 +53,13 @@ class StoreRepository @Inject constructor(
     private val _isLoadingMore = MutableStateFlow(false)
     val isLoadingMore: StateFlow<Boolean> = _isLoadingMore
 
+    private val _hasMoreYearly = MutableStateFlow(true)
+    val hasMoreYearly: StateFlow<Boolean> = _hasMoreYearly
+
+    private data class PendingSection(val title: String, val appIds: List<Int>)
+    private val pendingSections = mutableListOf<PendingSection>()
+    private val yearlyLoadedTitles = mutableSetOf<String>()
+
     private val gameCache = mutableMapOf<Int, GameInfo>()
     private val gson = Gson()
     private val cacheVersion = 2
@@ -70,6 +77,7 @@ class StoreRepository @Inject constructor(
                 freshData.sections.forEach { cacheGames(it.games) }
                 _homeData.value = freshData
                 saveToFile(freshData)
+                loadYearlyGames()
             }
         } catch (_: Exception) { }
     }
@@ -115,13 +123,15 @@ class StoreRepository @Inject constructor(
     private suspend fun loadYearlyGames() {
         val currentData = _homeData.value ?: return
         val existingTitles = currentData.sections.map { it.title }.toSet()
+        yearlyLoadedTitles.clear()
+        yearlyLoadedTitles.addAll(existingTitles)
         val cal = Calendar.getInstance()
         val currentYear = cal.get(Calendar.YEAR)
         val currentMonth = cal.get(Calendar.MONTH) + 1
 
-        _isLoadingMore.value = true
+        // Build queue: monthly + yearly sections not yet loaded
+        pendingSections.clear()
 
-        // 1. Monthly: current year if data exists, otherwise most recent year with data
         val monthlyYear = if (GameIds.monthlyTopGames.containsKey(currentYear)) currentYear
             else GameIds.monthlyTopGames.keys.maxOrNull() ?: currentYear
         val monthlyData = GameIds.monthlyTopGames[monthlyYear]
@@ -131,21 +141,40 @@ class StoreRepository @Inject constructor(
             for (month in maxMonth downTo 1) {
                 val appIds = monthlyData[month] ?: continue
                 val title = "${monthlyYear}年${month}月热销"
-                if (title in existingTitles) continue
-                loadSection(title, appIds)
+                if (title in yearlyLoadedTitles) continue
+                pendingSections.add(PendingSection(title, appIds))
             }
         }
 
-        // 2. Previous 10 years based on system time (skip the monthly year)
         val yearStart = monthlyYear - 1
         for (year in yearStart downTo (yearStart - 9)) {
             val appIds = GameIds.yearlyTopGames[year] ?: continue
             val title = "${year} 年度热销"
-            if (title in existingTitles) continue
-            loadSection(title, appIds)
+            if (title in yearlyLoadedTitles) continue
+            pendingSections.add(PendingSection(title, appIds))
         }
 
+        // Load first batch immediately
+        loadMoreYearlyGames(3)
+    }
+
+    suspend fun loadMoreYearlyGames(count: Int = 2) {
+        if (pendingSections.isEmpty()) {
+            _hasMoreYearly.value = false
+            return
+        }
+        _isLoadingMore.value = true
+
+        val batch = pendingSections.take(count).toList()
+        pendingSections.removeAll(batch)
+
+        for (section in batch) {
+            loadSection(section.title, section.appIds)
+        }
+
+        yearlyLoadedTitles.addAll(batch.map { it.title })
         _isLoadingMore.value = false
+        _hasMoreYearly.value = pendingSections.isNotEmpty()
         _homeData.value?.let { saveToFile(it) }
     }
 

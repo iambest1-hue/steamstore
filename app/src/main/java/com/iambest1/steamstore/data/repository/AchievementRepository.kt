@@ -83,17 +83,28 @@ class AchievementRepository @Inject constructor(
     }
 
     suspend fun tryUnlockAchievements(userId: Long, appId: Int, playTimeMinutes: Long) {
-        val playHours = playTimeMinutes / 60.0
         val locked = achievementDao.getLockedAchievements(userId, appId)
         if (locked.isEmpty()) return
 
-        for (achievement in locked) {
-            val prob = (playHours / 100.0) * (achievement.globalPercent / 50.0)
-            if (Random.nextDouble() < prob.coerceAtMost(0.95)) {
-                achievementDao.unlock(userId, appId, achievement.name, System.currentTimeMillis())
-            }
+        val totalCount = achievementDao.getCount(userId, appId)
+        if (totalCount == 0) return
+
+        val unlockedCount = totalCount - locked.size
+        val unlockedRatio = unlockedCount.toDouble() / totalCount
+
+        // Time factor: grows with playtime, asymptotes to 1
+        val timeFactor = 1.0 - kotlin.math.exp(-playTimeMinutes / 200.0)
+
+        // Completion factor: squared decay — the last few achievements are very hard
+        val completionFactor = 1.0 - unlockedRatio * unlockedRatio
+
+        val probability = 0.05 * timeFactor * completionFactor
+
+        if (Random.nextDouble() < probability) {
+            val achievement = locked.random()
+            achievementDao.unlock(userId, appId, achievement.name, System.currentTimeMillis())
+            achievementDao.trimExcessUnlocked(userId)
         }
-        achievementDao.trimExcessUnlocked(userId)
     }
 
     private suspend fun fetchAndInitAchievements(userId: Long, appId: Int) {

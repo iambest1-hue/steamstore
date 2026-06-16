@@ -29,6 +29,9 @@ class StoreViewModel @Inject constructor(
     val isLoadingMore: StateFlow<Boolean> = storeRepository.isLoadingMore
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
+    val hasMoreYearlyGames: StateFlow<Boolean> = storeRepository.hasMoreYearly
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing
 
@@ -46,6 +49,12 @@ class StoreViewModel @Inject constructor(
             storeRepository.refreshStore()
             _isRefreshing.value = false
             // Yearly data loads in background independently
+        }
+    }
+
+    fun loadMoreYearly() {
+        viewModelScope.launch {
+            storeRepository.loadMoreYearlyGames()
         }
     }
 

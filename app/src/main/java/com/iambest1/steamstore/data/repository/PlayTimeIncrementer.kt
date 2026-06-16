@@ -16,7 +16,8 @@ class PlayTimeIncrementer @Inject constructor(
     private val sessionManager: SessionManager,
     private val ownedGameDao: OwnedGameDao,
     private val playTimeConfigManager: PlayTimeConfigManager,
-    private val playTimeLogDao: PlayTimeLogDao
+    private val playTimeLogDao: PlayTimeLogDao,
+    private val achievementRepository: AchievementRepository
 ) {
     suspend fun incrementRandomGame() {
         runCatching {
@@ -51,6 +52,8 @@ class PlayTimeIncrementer @Inject constructor(
                 )
             )
             playTimeLogDao.trimExcess(userId)
+
+            achievementRepository.tryUnlockAchievements(userId, game.appId, newMinutes)
         }
     }
 }
