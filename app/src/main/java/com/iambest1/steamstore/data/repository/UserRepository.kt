@@ -51,6 +51,7 @@ class UserRepository @Inject constructor(
 
         val now = System.currentTimeMillis()
         val intervalMs = when (user.autoTopUpFrequency) {
+            "daily" -> 24L * 60 * 60 * 1000
             "weekly" -> 7L * 24 * 60 * 60 * 1000
             "monthly" -> 30L * 24 * 60 * 60 * 1000
             else -> return

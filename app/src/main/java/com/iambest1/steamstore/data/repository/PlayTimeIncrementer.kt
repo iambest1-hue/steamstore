@@ -21,15 +21,20 @@ class PlayTimeIncrementer @Inject constructor(
     suspend fun incrementRandomGame() {
         runCatching {
             val userId = sessionManager.currentUserId.first() ?: return@runCatching
+
+            val todayTotal = playTimeLogDao.getTodayAddedMinutes(userId)
+            if (todayTotal >= 60_000) return@runCatching
+
             val games = ownedGameDao.getGamesByUserOnce(userId)
             if (games.isEmpty()) return@runCatching
 
             val game = games.random()
             val config = playTimeConfigManager.config.first()
-            val increment = if (config.maxMinutes > config.minMinutes) {
-                config.minMinutes + Random.nextInt(config.maxMinutes - config.minMinutes + 1)
+            val maxToday = 60_000 - todayTotal
+            val increment = if (config.maxMinutes > 0) {
+                Random.nextInt(config.maxMinutes + 1).coerceAtMost(maxToday)
             } else {
-                config.minMinutes
+                0
             }
             if (increment <= 0) return@runCatching
 
@@ -45,6 +50,7 @@ class PlayTimeIncrementer @Inject constructor(
                     timestamp = System.currentTimeMillis()
                 )
             )
+            playTimeLogDao.trimExcess(userId)
         }
     }
 }

@@ -29,8 +29,6 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -46,6 +44,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,6 +55,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil3.compose.AsyncImage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.iambest1.steamstore.ui.theme.SteamDarkBlue
 import com.iambest1.steamstore.ui.theme.SteamDarkNavy
 import com.iambest1.steamstore.ui.theme.SteamButtonBlue
@@ -64,8 +66,6 @@ import com.iambest1.steamstore.ui.theme.SteamMediumBlue
 import com.iambest1.steamstore.ui.theme.SteamTextMuted
 import com.iambest1.steamstore.ui.theme.SteamTextPrimary
 import com.iambest1.steamstore.ui.theme.SteamTextSecondary
-import com.iambest1.steamstore.ui.theme.SteamCardBackground
-import com.iambest1.steamstore.data.repository.UnlockedAchievementRecord
 import com.iambest1.steamstore.util.SteamAvatars
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -79,10 +79,10 @@ fun ProfileScreen(
 ) {
     val user by viewModel.user.collectAsState()
     val playTimeConfig by viewModel.playTimeConfig.collectAsState()
-    var sliderMin by remember(playTimeConfig) { mutableStateOf(playTimeConfig.minMinutes) }
     var sliderMax by remember(playTimeConfig) { mutableStateOf(playTimeConfig.maxMinutes) }
     var showAvatarPicker by remember { mutableStateOf(false) }
     val snackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
+    val scope = rememberCoroutineScope()
 
     androidx.compose.runtime.LaunchedEffect(Unit) {
         viewModel.toastMessage.collect { message ->
@@ -156,7 +156,7 @@ fun ProfileScreen(
                 fontSize = 28.sp
             )
             Spacer(modifier = Modifier.height(8.dp))
-            val nextTopUp = getNextTopUpText(user?.lastTopUpTime ?: 0, user?.autoTopUpFrequency ?: "weekly")
+            val nextTopUp = getNextTopUpText(user?.lastTopUpTime ?: 0, user?.autoTopUpFrequency ?: "daily")
             Text(
                 text = "下次到账：$nextTopUp（¥%.0f）".format(user?.autoTopUpAmount ?: 0.0),
                 color = SteamTextSecondary,
@@ -189,12 +189,12 @@ fun ProfileScreen(
 
             // Amount
             var amountText by remember(user?.autoTopUpAmount) {
-                mutableStateOf(user?.autoTopUpAmount?.toInt()?.toString() ?: "200")
+                mutableStateOf(user?.autoTopUpAmount?.toInt()?.toString() ?: "50")
             }
             OutlinedTextField(
                 value = amountText,
                 onValueChange = { amountText = it.filter { c -> c.isDigit() } },
-                label = { Text("每次到账金额（¥）") },
+                label = { Text("每次到账金额（¥，上限1000）") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth(),
@@ -210,40 +210,13 @@ fun ProfileScreen(
                 )
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Frequency
-            var selectedFrequency by remember(user?.autoTopUpFrequency) {
-                mutableStateOf(user?.autoTopUpFrequency ?: "weekly")
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = selectedFrequency == "weekly",
-                    onClick = { selectedFrequency = "weekly" },
-                    label = { Text("每周") },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = SteamLightBlue,
-                        selectedLabelColor = SteamDarkBlue
-                    )
-                )
-                FilterChip(
-                    selected = selectedFrequency == "monthly",
-                    onClick = { selectedFrequency = "monthly" },
-                    label = { Text("每月") },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = SteamLightBlue,
-                        selectedLabelColor = SteamDarkBlue
-                    )
-                )
-            }
-
             Spacer(modifier = Modifier.height(16.dp))
 
             Button(
                 onClick = {
                     val amount = amountText.toDoubleOrNull() ?: return@Button
-                    if (amount > 0) {
-                        viewModel.updateTopUpSettings(amount, selectedFrequency)
+                    if (amount > 0 && amount <= 1000) {
+                        viewModel.updateTopUpSettings(amount, "daily")
                     }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = SteamButtonBlue, contentColor = SteamTextPrimary),
@@ -271,36 +244,6 @@ fun ProfileScreen(
             )
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Min slider
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text("最小增加", color = SteamTextSecondary, fontSize = 14.sp)
-                Text(
-                    "${sliderMin} 分钟",
-                    color = SteamTextPrimary,
-                    fontSize = 14.sp
-                )
-            }
-            Slider(
-                value = sliderMin.toFloat(),
-                onValueChange = { v ->
-                    val intVal = v.toInt().coerceAtMost(sliderMax - 1)
-                    sliderMin = intVal
-                    viewModel.updatePlayTimeConfig(intVal, sliderMax)
-                },
-                valueRange = 0f..600f,
-                steps = 599,
-                colors = SliderDefaults.colors(
-                    thumbColor = SteamLightBlue,
-                    activeTrackColor = SteamLightBlue,
-                    inactiveTrackColor = SteamDarkNavy
-                )
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
             // Max slider
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -316,9 +259,9 @@ fun ProfileScreen(
             Slider(
                 value = sliderMax.toFloat(),
                 onValueChange = { v ->
-                    val intVal = v.toInt().coerceAtLeast(sliderMin + 1)
+                    val intVal = v.toInt().coerceAtLeast(1)
                     sliderMax = intVal
-                    viewModel.updatePlayTimeConfig(sliderMin, intVal)
+                    viewModel.updatePlayTimeConfig(intVal)
                 },
                 valueRange = 0f..600f,
                 steps = 599,
@@ -383,45 +326,59 @@ fun ProfileScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        // Achievement records
-        val records by viewModel.achievementRecords.collectAsState()
+        // Cache management
+        var cacheSize by remember { mutableStateOf(-1L) }
+        var isClearingCache by remember { mutableStateOf(false) }
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            withContext(Dispatchers.IO) {
+                cacheSize = getCacheSize(context.cacheDir)
+            }
+        }
+
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(8.dp))
-                .background(SteamMediumBlue)
-                .padding(16.dp)
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(SteamMediumBlue).padding(16.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("成就记录（${records.size}）", color = SteamTextPrimary, fontSize = 16.sp)
-                androidx.compose.material3.TextButton(onClick = { viewModel.refreshAchievementRecords() }) {
-                    Text("刷新", color = SteamLightBlue, fontSize = 13.sp)
-                }
+                Text("缓存管理", color = SteamTextPrimary, fontSize = 16.sp)
+                Text(
+                    when {
+                        cacheSize < 0 -> "计算中..."
+                        cacheSize < 1024 -> "$cacheSize B"
+                        cacheSize < 1024 * 1024 -> "%.1f KB".format(cacheSize / 1024.0)
+                        else -> "%.1f MB".format(cacheSize / (1024.0 * 1024.0))
+                    },
+                    color = SteamTextSecondary,
+                    fontSize = 14.sp
+                )
             }
             Spacer(modifier = Modifier.height(4.dp))
-            Text("每次增加时长可概率解锁成就", color = SteamTextMuted, fontSize = 12.sp)
+            Text("包括图片缓存、网络缓存等", color = SteamTextMuted, fontSize = 12.sp)
             Spacer(modifier = Modifier.height(12.dp))
-
-            if (records.isEmpty()) {
-                Text(
-                    "尚无成就记录，增加游戏时长可概率解锁",
-                    color = SteamTextSecondary,
-                    fontSize = 13.sp,
-                    modifier = Modifier.padding(vertical = 16.dp)
-                )
-            } else {
-                records.take(50).forEach { record ->
-                    AchievementRecordCard(record = record)
-                    Spacer(modifier = Modifier.height(8.dp))
-                }
+            OutlinedButton(
+                onClick = {
+                    isClearingCache = true
+                    scope.launch(Dispatchers.IO) {
+                        context.cacheDir.deleteRecursively()
+                        context.cacheDir.mkdirs()
+                        cacheSize = 0
+                        isClearingCache = false
+                        snackbarHostState.showSnackbar("缓存已清理")
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(4.dp),
+                enabled = cacheSize > 0 && !isClearingCache,
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = SteamTextSecondary)
+            ) {
+                Text(if (isClearingCache) "清理中..." else "清理缓存")
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(24.dp))
 
         Text(
             text = "V0.2 · 模拟演示 · 非真实Steam账号",
@@ -491,6 +448,7 @@ fun ProfileScreen(
 
 private fun getNextTopUpText(lastTopUpTime: Long, frequency: String): String {
     val intervalMs = when (frequency) {
+        "daily" -> 24L * 60 * 60 * 1000
         "weekly" -> 7L * 24 * 60 * 60 * 1000
         "monthly" -> 30L * 24 * 60 * 60 * 1000
         else -> return "未知"
@@ -504,66 +462,7 @@ private fun getNextTopUpText(lastTopUpTime: Long, frequency: String): String {
     return sdf.format(Date(nextTime))
 }
 
-@Composable
-private fun AchievementRecordCard(record: UnlockedAchievementRecord) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(4.dp))
-            .background(SteamCardBackground)
-            .padding(10.dp),
-        verticalAlignment = Alignment.Top
-    ) {
-        // Game header image
-        AsyncImage(
-            model = record.gameHeaderImage,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .size(56.dp, 32.dp)
-                .clip(RoundedCornerShape(2.dp))
-        )
-        Spacer(modifier = Modifier.width(10.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(record.gameName, color = SteamTextMuted, fontSize = 11.sp)
-            Spacer(modifier = Modifier.height(4.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (record.achievementIconUrl.isNotEmpty()) {
-                    AsyncImage(
-                        model = record.achievementIconUrl,
-                        contentDescription = null,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                } else {
-                    Text("🏆", fontSize = 16.sp)
-                    Spacer(modifier = Modifier.width(6.dp))
-                }
-                Text(
-                    record.achievementDisplayName,
-                    color = SteamTextPrimary,
-                    fontSize = 13.sp
-                )
-            }
-            if (record.achievementDescription.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    record.achievementDescription,
-                    color = SteamTextSecondary,
-                    fontSize = 11.sp
-                )
-            }
-            Spacer(modifier = Modifier.height(2.dp))
-            val dateStr = remember(record.unlockTime) {
-                if (record.unlockTime > 0) {
-                    SimpleDateFormat("yyyy年M月d日 HH:mm", Locale.CHINA)
-                        .format(Date(record.unlockTime))
-                } else ""
-            }
-            if (dateStr.isNotEmpty()) {
-                Text(dateStr, color = SteamTextMuted, fontSize = 10.sp)
-            }
-        }
-    }
+private fun getCacheSize(dir: java.io.File): Long {
+    if (!dir.exists()) return 0
+    return dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
 }

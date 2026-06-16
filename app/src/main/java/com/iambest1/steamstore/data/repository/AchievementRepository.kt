@@ -93,6 +93,7 @@ class AchievementRepository @Inject constructor(
                 achievementDao.unlock(userId, appId, achievement.name, System.currentTimeMillis())
             }
         }
+        achievementDao.trimExcessUnlocked(userId)
     }
 
     private suspend fun fetchAndInitAchievements(userId: Long, appId: Int) {

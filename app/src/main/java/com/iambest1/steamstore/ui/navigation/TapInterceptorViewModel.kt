@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.iambest1.steamstore.data.repository.PlayTimeIncrementer
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -13,7 +14,7 @@ class TapInterceptorViewModel @Inject constructor(
 ) : ViewModel() {
 
     fun onTap() {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             playTimeIncrementer.incrementRandomGame()
         }
     }

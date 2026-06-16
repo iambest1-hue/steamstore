@@ -34,6 +34,9 @@ class RecordsViewModel @Inject constructor(
     private val _playTimeLogs = MutableStateFlow<List<PlayTimeLogDisplay>>(emptyList())
     val playTimeLogs: StateFlow<List<PlayTimeLogDisplay>> = _playTimeLogs
 
+    private val _todayAddedMinutes = MutableStateFlow(0)
+    val todayAddedMinutes: StateFlow<Int> = _todayAddedMinutes
+
     private val _achievementRecords = MutableStateFlow<List<UnlockedAchievementRecord>>(emptyList())
     val achievementRecords: StateFlow<List<UnlockedAchievementRecord>> = _achievementRecords
 
@@ -60,6 +63,7 @@ class RecordsViewModel @Inject constructor(
                     timestamp = log.timestamp
                 )
             }
+            _todayAddedMinutes.value = playTimeLogDao.getTodayAddedMinutes(userId)
         }
     }
 
@@ -89,6 +93,7 @@ class RecordsViewModel @Inject constructor(
                         timestamp = log.timestamp
                     )
                 }
+                _todayAddedMinutes.value = playTimeLogDao.getTodayAddedMinutes(userId)
             }
         }
     }

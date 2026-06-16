@@ -2,6 +2,7 @@ package com.iambest1.steamstore.ui.records
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -33,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -56,6 +58,7 @@ fun RecordsScreen(
 ) {
     val playTimeLogs by viewModel.playTimeLogs.collectAsState()
     val achievementRecords by viewModel.achievementRecords.collectAsState()
+    val todayAddedMinutes by viewModel.todayAddedMinutes.collectAsState()
     var selectedTab by remember { mutableStateOf(0) }
     val tabs = listOf("增加时长记录", "成就解锁记录")
 
@@ -101,6 +104,7 @@ fun RecordsScreen(
         when (selectedTab) {
             0 -> PlayTimeLogsTab(
                 logs = playTimeLogs,
+                todayAddedMinutes = todayAddedMinutes,
                 onRefresh = { viewModel.refresh() }
             )
             1 -> AchievementRecordsTab(
@@ -112,13 +116,58 @@ fun RecordsScreen(
 }
 
 @Composable
-private fun PlayTimeLogsTab(logs: List<PlayTimeLogDisplay>, onRefresh: () -> Unit) {
+private fun PlayTimeLogsTab(
+    logs: List<PlayTimeLogDisplay>,
+    todayAddedMinutes: Int,
+    onRefresh: () -> Unit
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
+        // Daily cap indicator
+        val maxMinutes = 60_000
+        val isCapped = todayAddedMinutes >= maxMinutes
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(4.dp))
+                .background(if (isCapped) SteamCardBackground else SteamCardBackground)
+                .padding(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        if (isCapped) "今日已达上限" else "今日增加时长",
+                        color = if (isCapped) SteamLightBlue else SteamTextSecondary,
+                        fontSize = 13.sp,
+                        fontWeight = if (isCapped) FontWeight.Bold else FontWeight.Normal
+                    )
+                }
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        "%.1f".format(todayAddedMinutes / 60.0),
+                        color = if (isCapped) SteamLightBlue else SteamTextPrimary,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        " / 1000 小时",
+                        color = SteamTextMuted,
+                        fontSize = 12.sp,
+                        modifier = Modifier.align(Alignment.Bottom).padding(bottom = 2.dp)
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,

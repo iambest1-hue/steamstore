@@ -1,8 +1,7 @@
 package com.iambest1.steamstore.ui.navigation
 
-import android.view.MotionEvent
-import android.view.View
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -23,18 +22,17 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.runtime.DisposableEffect
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -94,19 +92,28 @@ private fun MainContent() {
     val showBottomBar = currentDestination?.route in bottomTabs.map { it.route }
 
     val tapViewModel = hiltViewModel<TapInterceptorViewModel>()
-    val rootView = LocalView.current
-    DisposableEffect(rootView) {
-        val listener = View.OnTouchListener { _, event ->
-            if (event.action == MotionEvent.ACTION_UP) {
-                tapViewModel.onTap()
+
+    // Intercept taps at Window level — before Compose touch handling, zero overhead
+    val context = LocalContext.current
+    DisposableEffect(context) {
+        val window = (context as? android.app.Activity)?.window ?: return@DisposableEffect onDispose {}
+        val original = window.callback ?: return@DisposableEffect onDispose {}
+        window.callback = object : android.view.Window.Callback by original {
+            override fun dispatchTouchEvent(event: android.view.MotionEvent?): Boolean {
+                if (event?.action == android.view.MotionEvent.ACTION_UP) {
+                    tapViewModel.onTap()
+                }
+                return original.dispatchTouchEvent(event)
             }
-            false
         }
-        rootView.setOnTouchListener(listener)
-        onDispose { rootView.setOnTouchListener(null) }
+        onDispose {
+            window.callback = original
+        }
     }
 
     Scaffold(
+        modifier = Modifier
+            .fillMaxSize(),
         bottomBar = {
             if (showBottomBar) {
                 NavigationBar(containerColor = SteamDarkNavy) {
@@ -117,9 +124,8 @@ private fun MainContent() {
                             selected = currentDestination?.hierarchy?.any { it.route == screen.route } == true,
                             onClick = {
                                 navController.navigate(screen.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                    popUpTo(Screen.Store.route)
                                     launchSingleTop = true
-                                    restoreState = true
                                 }
                             },
                             colors = NavigationBarItemDefaults.colors(
@@ -204,14 +210,14 @@ private fun MainContent() {
                     onBack = { navController.popBackStack() },
                     onNavigateToCart = { navController.navigate("cart") },
                     onNavigateToStore = {
+                        navController.popBackStack(Screen.Store.route, false)
                         navController.navigate(Screen.Store.route) {
-                            popUpTo(navController.graph.findStartDestination().id) { inclusive = false }
                             launchSingleTop = true
                         }
                     },
                     onNavigateToLibrary = {
+                        navController.popBackStack(Screen.Store.route, false)
                         navController.navigate(Screen.Library.route) {
-                            popUpTo(navController.graph.findStartDestination().id) { inclusive = false }
                             launchSingleTop = true
                         }
                     }
@@ -248,13 +254,14 @@ private fun MainContent() {
             composable("purchase-success") {
                 PurchaseSuccessScreen(
                     onBackToStore = {
+                        navController.popBackStack(Screen.Store.route, true)
                         navController.navigate(Screen.Store.route) {
-                            popUpTo(navController.graph.findStartDestination().id) { inclusive = true }
+                            launchSingleTop = true
                         }
                     },
                     onBackToLibrary = {
+                        navController.popBackStack(Screen.Store.route, false)
                         navController.navigate(Screen.Library.route) {
-                            popUpTo(navController.graph.findStartDestination().id) { inclusive = false }
                             launchSingleTop = true
                         }
                     }

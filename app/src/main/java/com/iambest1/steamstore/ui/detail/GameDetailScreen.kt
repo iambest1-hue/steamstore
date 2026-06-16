@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -141,36 +142,37 @@ fun GameDetailScreen(
             }
         }
     ) { paddingValues ->
-        val bottomPadding = paddingValues.calculateBottomPadding()
-        when (val state = uiState) {
-            is UiState.Loading -> LoadingScreen()
-            is UiState.Error -> ErrorScreen(
-                message = state.message, onRetry = viewModel::retry
-            )
-            is UiState.Success -> {
-                GameDetailContent(
-                    game = state.data,
-                    isOwned = isOwned,
-                    isInCart = isInCart,
-                    isInWishlist = isInWishlist,
-                    isProcessing = isActionProcessing,
-                    onAddToCart = viewModel::addToCart,
-                    onAddEditionToCart = viewModel::addEditionToCart,
-                    onToggleWishlist = {
-                        if (isInWishlist) showWishlistRemoveDialog = true
-                        else viewModel.toggleWishlist()
-                    },
-                    onNavigateToCart = onNavigateToCart,
-                    onRefundClick = { showRefundDialog = true },
-                    reviewSummary = reviewSummary,
-                    helpfulReviews = helpfulReviews,
-                    reviews = reviews,
-                    userTags = userTags,
-                    playerCount = playerCount,
-                    newsItems = newsItems,
-                    ownedEditionIds = ownedEditionIds,
-                    inCartEditionIds = inCartEditionIds
+        Box(Modifier.fillMaxSize().statusBarsPadding()) {
+            when (val state = uiState) {
+                is UiState.Loading -> LoadingScreen()
+                is UiState.Error -> ErrorScreen(
+                    message = state.message, onRetry = viewModel::retry
                 )
+                is UiState.Success -> {
+                    GameDetailContent(
+                        game = state.data,
+                        isOwned = isOwned,
+                        isInCart = isInCart,
+                        isInWishlist = isInWishlist,
+                        isProcessing = isActionProcessing,
+                        onAddToCart = viewModel::addToCart,
+                        onAddEditionToCart = viewModel::addEditionToCart,
+                        onToggleWishlist = {
+                            if (isInWishlist) showWishlistRemoveDialog = true
+                            else viewModel.toggleWishlist()
+                        },
+                        onNavigateToCart = onNavigateToCart,
+                        onRefundClick = { showRefundDialog = true },
+                        reviewSummary = reviewSummary,
+                        helpfulReviews = helpfulReviews,
+                        reviews = reviews,
+                        userTags = userTags,
+                        playerCount = playerCount,
+                        newsItems = newsItems,
+                        ownedEditionIds = ownedEditionIds,
+                        inCartEditionIds = inCartEditionIds
+                    )
+                }
             }
         }
     }
