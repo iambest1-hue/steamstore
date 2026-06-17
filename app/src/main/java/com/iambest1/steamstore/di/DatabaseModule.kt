@@ -5,6 +5,9 @@ import androidx.room.Room
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.iambest1.steamstore.data.local.AchievementDao
+import com.iambest1.steamstore.data.local.GameGroupDao
+import com.iambest1.steamstore.data.local.GameGroupEntity
+import com.iambest1.steamstore.data.local.GameGroupCrossRef
 import com.iambest1.steamstore.data.local.AppDatabase
 import com.iambest1.steamstore.data.local.PlayTimeLogDao
 import com.iambest1.steamstore.data.local.CartDao
@@ -34,6 +37,30 @@ private val MIGRATION_11_12 = object : Migration(11, 12) {
     }
 }
 
+private val MIGRATION_12_13 = object : Migration(12, 13) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        database.execSQL("""
+            CREATE TABLE IF NOT EXISTS `game_groups` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `userId` INTEGER NOT NULL,
+                `name` TEXT NOT NULL,
+                `createdAt` INTEGER NOT NULL
+            )
+        """)
+        database.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_game_groups_userId_name` ON `game_groups` (`userId`, `name`)")
+        database.execSQL("""
+            CREATE TABLE IF NOT EXISTS `game_group_cross_ref` (
+                `gameId` INTEGER NOT NULL,
+                `groupId` INTEGER NOT NULL,
+                PRIMARY KEY(`gameId`, `groupId`),
+                FOREIGN KEY(`gameId`) REFERENCES `owned_games`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                FOREIGN KEY(`groupId`) REFERENCES `game_groups`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+            )
+        """)
+        database.execSQL("CREATE INDEX IF NOT EXISTS `index_game_group_cross_ref_groupId` ON `game_group_cross_ref` (`groupId`)")
+    }
+}
+
 @Module
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
@@ -45,7 +72,7 @@ object DatabaseModule {
             context,
             AppDatabase::class.java,
             "steam_store.db"
-        ).addMigrations(MIGRATION_11_12).fallbackToDestructiveMigration().build()
+        ).addMigrations(MIGRATION_11_12, MIGRATION_12_13).fallbackToDestructiveMigration().build()
     }
 
     @Provides
@@ -81,5 +108,10 @@ object DatabaseModule {
     @Provides
     fun providePlayTimeLogDao(database: AppDatabase): PlayTimeLogDao {
         return database.playTimeLogDao()
+    }
+
+    @Provides
+    fun provideGameGroupDao(database: AppDatabase): GameGroupDao {
+        return database.gameGroupDao()
     }
 }

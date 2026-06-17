@@ -1,5 +1,7 @@
 package com.iambest1.steamstore.data.repository
 
+import com.iambest1.steamstore.data.local.GameGroupDao
+import com.iambest1.steamstore.data.local.GameGroupEntity
 import com.iambest1.steamstore.data.local.OwnedGameDao
 import com.iambest1.steamstore.data.local.OwnedGameEntity
 import com.iambest1.steamstore.data.local.TransactionDao
@@ -13,7 +15,8 @@ import javax.inject.Singleton
 class LibraryRepository @Inject constructor(
     private val ownedGameDao: OwnedGameDao,
     private val userDao: UserDao,
-    private val transactionDao: TransactionDao
+    private val transactionDao: TransactionDao,
+    private val gameGroupDao: GameGroupDao
 ) {
     fun getOwnedGames(userId: Long): Flow<List<OwnedGameEntity>> {
         return ownedGameDao.getGamesByUser(userId)
@@ -83,6 +86,44 @@ class LibraryRepository @Inject constructor(
             )
         )
         return RefundResult.Success(game.pricePaid)
+    }
+
+    fun getGroupsByUser(userId: Long): Flow<List<GameGroupEntity>> {
+        return gameGroupDao.getGroupsByUser(userId)
+    }
+
+    suspend fun createGroup(userId: Long, name: String): Boolean {
+        val trimmed = name.trim()
+        if (trimmed.isBlank()) return false
+        val existing = gameGroupDao.getGroupsByUserOnce(userId).any { it.name == trimmed }
+        if (existing) return false
+        gameGroupDao.insertGroup(GameGroupEntity(userId = userId, name = trimmed))
+        return true
+    }
+
+    suspend fun renameGroup(userId: Long, groupId: Long, name: String): Boolean {
+        val trimmed = name.trim()
+        if (trimmed.isBlank()) return false
+        val existing = gameGroupDao.getGroupsByUserOnce(userId).any { it.id != groupId && it.name == trimmed }
+        if (existing) return false
+        gameGroupDao.updateGroupName(groupId, trimmed, userId)
+        return true
+    }
+
+    suspend fun deleteGroup(userId: Long, groupId: Long) {
+        gameGroupDao.deleteGroup(groupId, userId)
+    }
+
+    suspend fun setGameGroups(gameId: Long, groupIds: List<Long>) {
+        gameGroupDao.setGameGroups(gameId, groupIds)
+    }
+
+    suspend fun getGroupIdsForGame(gameId: Long): List<Long> {
+        return gameGroupDao.getGroupIdsForGame(gameId)
+    }
+
+    suspend fun getGameIdsForGroup(groupId: Long): List<Long> {
+        return gameGroupDao.getGameIdsForGroup(groupId)
     }
 }
 

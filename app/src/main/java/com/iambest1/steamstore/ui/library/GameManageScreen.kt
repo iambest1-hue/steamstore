@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -72,6 +73,9 @@ fun GameManageScreen(
     var showRefundDialog by remember { mutableStateOf(false) }
     var refundReason by remember { mutableStateOf("") }
     var refundStep by remember { mutableIntStateOf(0) }
+    var showGroupDialog by remember { mutableStateOf(false) }
+    val groups by viewModel.groups.collectAsState()
+    val selectedGroupIds by viewModel.selectedGroupIds.collectAsState()
 
     Scaffold(
         topBar = {
@@ -148,6 +152,16 @@ fun GameManageScreen(
                         modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(4.dp),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = SteamTextSecondary)
                     ) { Text("申请退款") }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = {
+                            viewModel.loadGameGroupIds(g.id)
+                            showGroupDialog = true
+                        },
+                        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(4.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = SteamTextSecondary)
+                    ) { Text("管理分组") }
                 }
             }
 
@@ -219,6 +233,48 @@ fun GameManageScreen(
             dismissButton = {
                 TextButton(onClick = { showRefundDialog = false }) {
                     Text(if (refundStep == 0) "取消" else "返回", color = SteamTextMuted)
+                }
+            }
+        )
+    }
+
+    if (showGroupDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showGroupDialog = false },
+            containerColor = SteamDarkNavy,
+            title = { Text("管理分组", color = SteamTextPrimary) },
+            text = {
+                Column {
+                    if (groups.isEmpty()) {
+                        Text("暂无分组，请先到管理中添加", color = SteamTextMuted, modifier = Modifier.padding(vertical = 8.dp))
+                    } else {
+                        groups.forEach { group ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp)
+                            ) {
+                                Checkbox(
+                                    checked = group.id in selectedGroupIds,
+                                    onCheckedChange = { viewModel.toggleGroupSelection(group.id) }
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(group.name, color = SteamTextPrimary)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    game?.let { viewModel.saveGameGroups(it.id) }
+                    showGroupDialog = false
+                }) { Text("确定", color = SteamButtonBlue) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showGroupDialog = false }) {
+                    Text("取消", color = SteamTextMuted)
                 }
             }
         )

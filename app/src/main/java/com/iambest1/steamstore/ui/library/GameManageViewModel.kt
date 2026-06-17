@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.google.gson.Gson
 import com.iambest1.steamstore.data.api.model.PlayerCountResponse
 import com.iambest1.steamstore.data.local.AchievementEntity
+import com.iambest1.steamstore.data.local.GameGroupEntity
 import com.iambest1.steamstore.data.local.OwnedGameDao
 import com.iambest1.steamstore.data.local.OwnedGameEntity
 import com.iambest1.steamstore.data.local.PlayTimeConfigManager
@@ -61,6 +62,14 @@ class GameManageViewModel @Inject constructor(
     private val _playerCount = MutableStateFlow(0)
     val playerCount: StateFlow<Int> = _playerCount
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val groups: StateFlow<List<GameGroupEntity>> = userRepository.currentUserId.flatMapLatest { userId ->
+        if (userId != null) libraryRepository.getGroupsByUser(userId) else flowOf(emptyList())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _selectedGroupIds = MutableStateFlow<Set<Long>>(emptySet())
+    val selectedGroupIds: StateFlow<Set<Long>> = _selectedGroupIds
+
     init {
         viewModelScope.launch {
             val userId = userRepository.currentUserId.first() ?: return@launch
@@ -96,6 +105,23 @@ class GameManageViewModel @Inject constructor(
         viewModelScope.launch {
             val userId = userRepository.currentUserId.first() ?: return@launch
             libraryRepository.requestRefund(userId, appId, reason)
+        }
+    }
+
+    fun loadGameGroupIds(gameId: Long) {
+        viewModelScope.launch {
+            _selectedGroupIds.value = libraryRepository.getGroupIdsForGame(gameId).toSet()
+        }
+    }
+
+    fun toggleGroupSelection(groupId: Long) {
+        val cur = _selectedGroupIds.value
+        _selectedGroupIds.value = if (groupId in cur) cur - groupId else cur + groupId
+    }
+
+    fun saveGameGroups(gameId: Long) {
+        viewModelScope.launch {
+            libraryRepository.setGameGroups(gameId, _selectedGroupIds.value.toList())
         }
     }
 
