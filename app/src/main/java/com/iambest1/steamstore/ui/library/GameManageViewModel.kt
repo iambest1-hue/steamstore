@@ -9,12 +9,8 @@ import com.iambest1.steamstore.data.local.AchievementEntity
 import com.iambest1.steamstore.data.local.GameGroupEntity
 import com.iambest1.steamstore.data.local.OwnedGameDao
 import com.iambest1.steamstore.data.local.OwnedGameEntity
-import com.iambest1.steamstore.data.local.PlayTimeConfigManager
-import com.iambest1.steamstore.data.local.PlayTimeLogDao
-import com.iambest1.steamstore.data.local.PlayTimeLogEntity
 import com.iambest1.steamstore.data.repository.AchievementRepository
 import com.iambest1.steamstore.data.repository.LibraryRepository
-import com.iambest1.steamstore.data.repository.RefundResult
 import com.iambest1.steamstore.data.repository.UserRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -33,7 +29,6 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import javax.inject.Inject
-import kotlin.random.Random
 
 @HiltViewModel
 class GameManageViewModel @Inject constructor(
@@ -42,9 +37,7 @@ class GameManageViewModel @Inject constructor(
     private val ownedGameDao: OwnedGameDao,
     private val achievementRepository: AchievementRepository,
     private val libraryRepository: LibraryRepository,
-    private val okHttpClient: OkHttpClient,
-    private val playTimeLogDao: PlayTimeLogDao,
-    private val playTimeConfigManager: PlayTimeConfigManager
+    private val okHttpClient: OkHttpClient
 ) : ViewModel() {
 
     private val appId: Int = savedStateHandle["appId"] ?: 0
@@ -73,34 +66,6 @@ class GameManageViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             val userId = userRepository.currentUserId.first() ?: return@launch
-            val game = ownedGameDao.getOwnedGame(userId, appId)
-            if (game != null) {
-                val todayTotal = playTimeLogDao.getTodayAddedMinutes(userId)
-                if (todayTotal < 60_000) {
-                    val config = playTimeConfigManager.config.first()
-                    val maxToday = 60_000 - todayTotal
-                    val increment = if (config.maxMinutes > 0) {
-                        Random.nextInt(config.maxMinutes + 1).coerceAtMost(maxToday)
-                    } else {
-                        0
-                    }
-                    if (increment > 0) {
-                        val newTotal = game.playTimeMinutes + increment
-                        ownedGameDao.updatePlayTime(userId, appId, newTotal, System.currentTimeMillis())
-                        playTimeLogDao.insert(
-                            PlayTimeLogEntity(
-                                userId = userId,
-                                appId = appId,
-                                addedMinutes = increment,
-                                totalMinutes = newTotal,
-                                timestamp = System.currentTimeMillis()
-                            )
-                        )
-                        playTimeLogDao.trimExcess(userId)
-                        achievementRepository.tryUnlockAchievements(userId, appId, newTotal)
-                    }
-                }
-            }
             achievementRepository.initAndUpdateAchievements(userId, appId)
         }
         viewModelScope.launch { loadPlayerCount() }
