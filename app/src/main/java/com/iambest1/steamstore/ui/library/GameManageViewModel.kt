@@ -75,25 +75,30 @@ class GameManageViewModel @Inject constructor(
             val userId = userRepository.currentUserId.first() ?: return@launch
             val game = ownedGameDao.getOwnedGame(userId, appId)
             if (game != null) {
-                val config = playTimeConfigManager.config.first()
-                val addMinutes = if (config.maxMinutes > config.minMinutes) {
-                    config.minMinutes + Random.nextInt(config.maxMinutes - config.minMinutes + 1)
-                } else {
-                    config.minMinutes
-                }
-                val newTotal = game.playTimeMinutes + addMinutes
-                ownedGameDao.updatePlayTime(userId, appId, newTotal, System.currentTimeMillis())
-                if (addMinutes > 0) {
-                    achievementRepository.initAndUpdateAchievements(userId, appId)
-                    playTimeLogDao.insert(
-                        PlayTimeLogEntity(
-                            userId = userId,
-                            appId = appId,
-                            addedMinutes = addMinutes,
-                            totalMinutes = newTotal,
-                            timestamp = System.currentTimeMillis()
+                val todayTotal = playTimeLogDao.getTodayAddedMinutes(userId)
+                if (todayTotal < 60_000) {
+                    val config = playTimeConfigManager.config.first()
+                    val maxToday = 60_000 - todayTotal
+                    val increment = if (config.maxMinutes > 0) {
+                        Random.nextInt(config.maxMinutes + 1).coerceAtMost(maxToday)
+                    } else {
+                        0
+                    }
+                    if (increment > 0) {
+                        val newTotal = game.playTimeMinutes + increment
+                        ownedGameDao.updatePlayTime(userId, appId, newTotal, System.currentTimeMillis())
+                        playTimeLogDao.insert(
+                            PlayTimeLogEntity(
+                                userId = userId,
+                                appId = appId,
+                                addedMinutes = increment,
+                                totalMinutes = newTotal,
+                                timestamp = System.currentTimeMillis()
+                            )
                         )
-                    )
+                        playTimeLogDao.trimExcess(userId)
+                        achievementRepository.tryUnlockAchievements(userId, appId, newTotal)
+                    }
                 }
             }
             achievementRepository.initAndUpdateAchievements(userId, appId)

@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,9 +13,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
@@ -121,82 +122,87 @@ private fun PlayTimeLogsTab(
     todayAddedMinutes: Int,
     onRefresh: () -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+    val maxMinutes = 60_000
+    val isCapped = todayAddedMinutes >= maxMinutes
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        // Daily cap indicator
-        val maxMinutes = 60_000
-        val isCapped = todayAddedMinutes >= maxMinutes
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(4.dp))
-                .background(if (isCapped) SteamCardBackground else SteamCardBackground)
-                .padding(10.dp)
-        ) {
+        item {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(SteamCardBackground)
+                    .padding(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            if (isCapped) "今日已达上限" else "今日增加时长",
+                            color = if (isCapped) SteamLightBlue else SteamTextSecondary,
+                            fontSize = 13.sp,
+                            fontWeight = if (isCapped) FontWeight.Bold else FontWeight.Normal
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(
+                            "%.1f".format(todayAddedMinutes / 60.0),
+                            color = if (isCapped) SteamLightBlue else SteamTextPrimary,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            " / 1000 小时",
+                            color = SteamTextMuted,
+                            fontSize = 12.sp,
+                            modifier = Modifier.align(Alignment.Bottom).padding(bottom = 2.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
-                    Text(
-                        if (isCapped) "今日已达上限" else "今日增加时长",
-                        color = if (isCapped) SteamLightBlue else SteamTextSecondary,
-                        fontSize = 13.sp,
-                        fontWeight = if (isCapped) FontWeight.Bold else FontWeight.Normal
-                    )
-                }
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(
-                        "%.1f".format(todayAddedMinutes / 60.0),
-                        color = if (isCapped) SteamLightBlue else SteamTextPrimary,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        " / 1000 小时",
-                        color = SteamTextMuted,
-                        fontSize = 12.sp,
-                        modifier = Modifier.align(Alignment.Bottom).padding(bottom = 2.dp)
-                    )
+                Text(
+                    "每次触摸屏幕随机增加游戏时长",
+                    color = SteamTextMuted, fontSize = 12.sp
+                )
+                TextButton(onClick = onRefresh) {
+                    Text("刷新", color = SteamLightBlue, fontSize = 13.sp)
                 }
             }
         }
-
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                "每次触摸屏幕随机增加游戏时长",
-                color = SteamTextMuted, fontSize = 12.sp
-            )
-            TextButton(onClick = onRefresh) {
-                Text("刷新", color = SteamLightBlue, fontSize = 13.sp)
-            }
-        }
-        Spacer(modifier = Modifier.height(8.dp))
 
         if (logs.isEmpty()) {
-            Text(
-                "暂无记录",
-                color = SteamTextSecondary,
-                fontSize = 13.sp,
-                modifier = Modifier.padding(vertical = 24.dp)
-            )
+            item {
+                Text(
+                    "暂无记录",
+                    color = SteamTextSecondary,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(vertical = 24.dp)
+                )
+            }
         } else {
-            logs.take(50).forEach { log ->
+            items(logs.take(50)) { log ->
                 PlayTimeLogCard(log)
-                Spacer(modifier = Modifier.height(6.dp))
             }
         }
-        Spacer(modifier = Modifier.height(16.dp))
+
+        item {
+            Spacer(modifier = Modifier.height(16.dp))
+        }
     }
 }
 
@@ -205,41 +211,45 @@ private fun AchievementRecordsTab(
     records: List<UnlockedAchievementRecord>,
     onRefresh: () -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                "每次增加时长可概率解锁成就",
-                color = SteamTextMuted, fontSize = 12.sp
-            )
-            TextButton(onClick = onRefresh) {
-                Text("刷新", color = SteamLightBlue, fontSize = 13.sp)
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "每次增加时长可概率解锁成就",
+                    color = SteamTextMuted, fontSize = 12.sp
+                )
+                TextButton(onClick = onRefresh) {
+                    Text("刷新", color = SteamLightBlue, fontSize = 13.sp)
+                }
             }
         }
-        Spacer(modifier = Modifier.height(8.dp))
 
         if (records.isEmpty()) {
-            Text(
-                "暂无记录",
-                color = SteamTextSecondary,
-                fontSize = 13.sp,
-                modifier = Modifier.padding(vertical = 24.dp)
-            )
+            item {
+                Text(
+                    "暂无记录",
+                    color = SteamTextSecondary,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(vertical = 24.dp)
+                )
+            }
         } else {
-            records.take(50).forEach { record ->
+            items(records.take(50)) { record ->
                 AchievementRecordCard(record)
-                Spacer(modifier = Modifier.height(6.dp))
             }
         }
-        Spacer(modifier = Modifier.height(16.dp))
+
+        item {
+            Spacer(modifier = Modifier.height(16.dp))
+        }
     }
 }
 

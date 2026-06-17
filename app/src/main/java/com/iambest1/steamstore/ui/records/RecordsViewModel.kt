@@ -8,9 +8,12 @@ import com.iambest1.steamstore.data.repository.AchievementRepository
 import com.iambest1.steamstore.data.repository.UnlockedAchievementRecord
 import com.iambest1.steamstore.data.repository.UserRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -80,10 +83,13 @@ class RecordsViewModel @Inject constructor(
     private fun observePlayTimeLogs() {
         viewModelScope.launch {
             val userId = userRepository.currentUserId.first() ?: return@launch
-            playTimeLogDao.getLogsByUserFlow(userId).collect { logEntities ->
-                val games = ownedGameDao.getGamesByUserOnce(userId).associateBy { it.appId }
-                _playTimeLogs.value = logEntities.map { log ->
-                    val game = games[log.appId]
+            combine(
+                playTimeLogDao.getLogsByUserFlow(userId),
+                ownedGameDao.getGamesByUser(userId)
+            ) { logEntities, gameEntities ->
+                val gameMap = gameEntities.associateBy { it.appId }
+                val displays = logEntities.map { log ->
+                    val game = gameMap[log.appId]
                     PlayTimeLogDisplay(
                         appId = log.appId,
                         gameName = game?.name ?: "未知游戏",
@@ -93,8 +99,14 @@ class RecordsViewModel @Inject constructor(
                         timestamp = log.timestamp
                     )
                 }
-                _todayAddedMinutes.value = playTimeLogDao.getTodayAddedMinutes(userId)
+                val todayMinutes = playTimeLogDao.getTodayAddedMinutes(userId)
+                displays to todayMinutes
             }
+                .flowOn(Dispatchers.Default)
+                .collect { (displays, todayMinutes) ->
+                    _playTimeLogs.value = displays
+                    _todayAddedMinutes.value = todayMinutes
+                }
         }
     }
 }
