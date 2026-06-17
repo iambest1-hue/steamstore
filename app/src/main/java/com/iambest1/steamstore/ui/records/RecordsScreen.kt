@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Tab
@@ -195,8 +196,8 @@ private fun PlayTimeLogsTab(
                 )
             }
         } else {
-            items(logs.take(50)) { log ->
-                PlayTimeLogCard(log)
+            itemsIndexed(logs.take(50)) { index, log ->
+                PlayTimeLogCard(index = index + 1, log = log)
             }
         }
 
@@ -242,8 +243,8 @@ private fun AchievementRecordsTab(
                 )
             }
         } else {
-            items(records.take(50)) { record ->
-                AchievementRecordCard(record)
+            itemsIndexed(records.take(50)) { index, record ->
+                AchievementRecordCard(index = index + 1, record = record)
             }
         }
 
@@ -254,7 +255,7 @@ private fun AchievementRecordsTab(
 }
 
 @Composable
-private fun PlayTimeLogCard(log: PlayTimeLogDisplay) {
+private fun PlayTimeLogCard(index: Int, log: PlayTimeLogDisplay) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -263,6 +264,11 @@ private fun PlayTimeLogCard(log: PlayTimeLogDisplay) {
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        Text(
+            "$index.",
+            color = SteamTextMuted, fontSize = 12.sp,
+            modifier = Modifier.width(28.dp)
+        )
         AsyncImage(
             model = log.gameHeaderImage,
             contentDescription = null,
@@ -294,7 +300,7 @@ private fun PlayTimeLogCard(log: PlayTimeLogDisplay) {
 }
 
 @Composable
-private fun AchievementRecordCard(record: UnlockedAchievementRecord) {
+private fun AchievementRecordCard(index: Int, record: UnlockedAchievementRecord) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -303,6 +309,11 @@ private fun AchievementRecordCard(record: UnlockedAchievementRecord) {
             .padding(10.dp),
         verticalAlignment = Alignment.Top
     ) {
+        Text(
+            "$index.",
+            color = SteamTextMuted, fontSize = 12.sp,
+            modifier = Modifier.width(28.dp)
+        )
         AsyncImage(
             model = record.gameHeaderImage,
             contentDescription = null,

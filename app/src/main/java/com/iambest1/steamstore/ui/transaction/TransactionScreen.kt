@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -81,8 +82,8 @@ fun TransactionScreen(
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(transactions) { tx ->
-                    TransactionItem(tx)
+                itemsIndexed(transactions) { index, tx ->
+                    TransactionItem(index = index + 1, tx = tx)
                 }
             }
         }
@@ -90,7 +91,7 @@ fun TransactionScreen(
 }
 
 @Composable
-private fun TransactionItem(tx: TransactionEntity) {
+private fun TransactionItem(index: Int, tx: TransactionEntity) {
     val isPurchase = tx.type == "purchase"
     val sdf = SimpleDateFormat("yyyy年M月d日 HH:mm", Locale.CHINA)
     val dateStr = sdf.format(Date(tx.timestamp))
@@ -103,6 +104,11 @@ private fun TransactionItem(tx: TransactionEntity) {
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        Text(
+            "$index.",
+            color = SteamTextMuted, fontSize = 12.sp,
+            modifier = Modifier.width(28.dp)
+        )
         Text(
             text = if (isPurchase) "🛒" else "↩️",
             fontSize = 20.sp
