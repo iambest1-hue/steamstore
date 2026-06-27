@@ -25,9 +25,11 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -72,6 +74,8 @@ fun StoreScreen(
     val isRefreshing by viewModel.isRefreshing.collectAsState()
     val error by viewModel.error.collectAsState()
     val hasMoreYearlyGames by viewModel.hasMoreYearlyGames.collectAsState()
+    val randomRecommendations by viewModel.randomRecommendations.collectAsState()
+    val isLoadingRandom by viewModel.isLoadingRandom.collectAsState()
 
     Box(
         modifier = Modifier.fillMaxSize().background(SteamDarkBlue).statusBarsPadding()
@@ -91,7 +95,10 @@ fun StoreScreen(
                         onViewMore = onViewMore,
                         isLoadingMore = isLoadingMore,
                         hasMoreYearlyGames = hasMoreYearlyGames,
-                        onLoadMore = viewModel::loadMoreYearly
+                        onLoadMore = viewModel::loadMoreYearly,
+                        randomRecommendations = randomRecommendations,
+                        isLoadingRandom = isLoadingRandom,
+                        onRefreshRandom = viewModel::refreshRandomRecommendation
                     )
                 }
             }
@@ -110,7 +117,10 @@ private fun StoreContent(
     onViewMore: (Int) -> Unit,
     isLoadingMore: Boolean,
     hasMoreYearlyGames: Boolean,
-    onLoadMore: () -> Unit
+    onLoadMore: () -> Unit,
+    randomRecommendations: List<GameInfo>,
+    isLoadingRandom: Boolean,
+    onRefreshRandom: () -> Unit
 ) {
     val listState = rememberLazyListState()
 
@@ -158,13 +168,35 @@ private fun StoreContent(
             }
         }
 
-        // Category sections
+        // Category sections — insert random recommendations after "热销商品"
+        val hotSellingIndex = data.sections.indexOfFirst { it.title == "热销商品" }
         data.sections.forEachIndexed { index, section ->
             item {
                 CategorySection(
                     section = section,
                     onGameClick = onGameClick,
                     onViewMore = { onViewMore(index) }
+                )
+            }
+            if (index == hotSellingIndex) {
+                item {
+                    RandomRecommendSection(
+                        games = randomRecommendations,
+                        isLoading = isLoadingRandom,
+                        onRefresh = onRefreshRandom,
+                        onGameClick = onGameClick
+                    )
+                }
+            }
+        }
+        // Fallback: if no "热销商品" section, append at end
+        if (hotSellingIndex == -1) {
+            item {
+                RandomRecommendSection(
+                    games = randomRecommendations,
+                    isLoading = isLoadingRandom,
+                    onRefresh = onRefreshRandom,
+                    onGameClick = onGameClick
                 )
             }
         }
@@ -282,13 +314,70 @@ private fun CategorySection(
 }
 
 @Composable
+private fun RandomRecommendSection(
+    games: List<GameInfo>,
+    isLoading: Boolean,
+    onRefresh: () -> Unit,
+    onGameClick: (Int) -> Unit
+) {
+    Column(modifier = Modifier.padding(top = 16.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(text = "🎲 随机推荐热销", color = SteamTextPrimary, fontSize = 18.sp)
+            IconButton(onClick = onRefresh) {
+                Icon(Icons.Filled.Refresh, contentDescription = "刷新推荐", tint = SteamLightBlue)
+            }
+        }
+
+        if (isLoading && games.isEmpty()) {
+            Box(modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
+                androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(20.dp), color = SteamLightBlue, strokeWidth = 2.dp)
+            }
+        } else if (games.isEmpty()) {
+            Text(
+                text = "暂无推荐",
+                color = SteamTextMuted,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 16.dp)
+            )
+        } else {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                games.distinctBy { it.appId }.chunked(2).forEach { rowGames ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        rowGames.forEach { game ->
+                            CategoryGameCard(
+                                game = game,
+                                onClick = { onGameClick(game.appId) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        if (rowGames.size < 2) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun CategoryGameCard(
     game: GameInfo,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier.width(150.dp)
 ) {
     Column(
-        modifier = Modifier
-            .width(150.dp)
+        modifier = modifier
             .clip(RoundedCornerShape(4.dp))
             .background(SteamCardBackground)
             .clickable(onClick = onClick)

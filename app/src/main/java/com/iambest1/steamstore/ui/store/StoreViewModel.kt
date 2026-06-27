@@ -32,6 +32,9 @@ class StoreViewModel @Inject constructor(
     val hasMoreYearlyGames: StateFlow<Boolean> = storeRepository.hasMoreYearly
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
 
+    val randomRecommendations = storeRepository.randomRecommendations
+    val isLoadingRandom = storeRepository.isLoadingRandom
+
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing
 
@@ -55,6 +58,12 @@ class StoreViewModel @Inject constructor(
     fun loadMoreYearly() {
         viewModelScope.launch {
             storeRepository.loadMoreYearlyGames()
+        }
+    }
+
+    fun refreshRandomRecommendation() {
+        viewModelScope.launch {
+            storeRepository.refreshRandomRecommendations()
         }
     }
 

@@ -56,13 +56,19 @@ class StoreRepository @Inject constructor(
     private val _hasMoreYearly = MutableStateFlow(true)
     val hasMoreYearly: StateFlow<Boolean> = _hasMoreYearly
 
+    private val _randomRecommendations = MutableStateFlow<List<GameInfo>>(emptyList())
+    val randomRecommendations: StateFlow<List<GameInfo>> = _randomRecommendations
+
+    private val _isLoadingRandom = MutableStateFlow(false)
+    val isLoadingRandom: StateFlow<Boolean> = _isLoadingRandom
+
     private data class PendingSection(val title: String, val appIds: List<Int>)
     private val pendingSections = mutableListOf<PendingSection>()
     private val yearlyLoadedTitles = mutableSetOf<String>()
 
     private val gameCache = mutableMapOf<Int, GameInfo>()
     private val gson = Gson()
-    private val cacheVersion = 2
+    private val cacheVersion = 3
     private val cacheFile get() = File(context.filesDir, "store_home_cache.json")
 
     fun getCachedGame(appId: Int): GameInfo? = gameCache[appId]
@@ -78,6 +84,7 @@ class StoreRepository @Inject constructor(
                 _homeData.value = freshData
                 saveToFile(freshData)
                 loadYearlyGames()
+                refreshRandomRecommendations()
             }
         } catch (_: Exception) { }
     }
@@ -118,6 +125,9 @@ class StoreRepository @Inject constructor(
 
         // 3. Load yearly top games in background
         loadYearlyGames()
+
+        // 4. Load random recommendations
+        refreshRandomRecommendations()
     }
 
     private suspend fun loadYearlyGames() {
@@ -188,6 +198,36 @@ class StoreRepository @Inject constructor(
             }
             delay(1500)
         } catch (_: Exception) { }
+    }
+
+    suspend fun refreshRandomRecommendations() {
+        _isLoadingRandom.value = true
+        try {
+            // Collect all unique historical top-selling appIds
+            val allHistorical = (
+                GameIds.yearlyTopGames.values.flatten() +
+                GameIds.monthlyTopGames.values.flatMap { it.values }.flatten()
+            ).distinct()
+
+            if (allHistorical.isEmpty()) {
+                _isLoadingRandom.value = false
+                return
+            }
+
+            // Pick 10 random
+            val picked = allHistorical.shuffled().take(10)
+
+            // Fetch uncached games
+            val uncachedIds = picked.filter { it !in gameCache }
+            if (uncachedIds.isNotEmpty()) {
+                val fetched = gameRepository.fetchGames(uncachedIds)
+                cacheGames(fetched)
+            }
+
+            // Build final list in picked order
+            _randomRecommendations.value = picked.mapNotNull { gameCache[it] }
+        } catch (_: Exception) { }
+        _isLoadingRandom.value = false
     }
 
     private suspend fun saveToFile(data: StoreHomeData) = withContext(Dispatchers.IO) {

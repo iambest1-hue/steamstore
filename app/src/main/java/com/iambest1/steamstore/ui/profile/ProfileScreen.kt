@@ -26,7 +26,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,7 +40,6 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -85,10 +83,6 @@ viewModel: ProfileViewModel = hiltViewModel()
     val playTimeConfig by viewModel.playTimeConfig.collectAsState()
     var sliderMax by remember(playTimeConfig) { mutableStateOf(playTimeConfig.maxMinutes) }
     var showAvatarPicker by remember { mutableStateOf(false) }
-    var showDonationDialog by remember { mutableStateOf(false) }
-    var showPaymentDialog by remember { mutableStateOf(false) }
-    var donationAmount by remember { mutableStateOf(1.0) }
-    var donationResultText by remember { mutableStateOf("") }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -184,24 +178,6 @@ viewModel: ProfileViewModel = hiltViewModel()
         ) { Text("📋 交易记录") }
 
         Spacer(modifier = Modifier.height(12.dp))
-
-        // Donation card
-        Column(
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(SteamMediumBlue).padding(20.dp)
-        ) {
-            Text("🎮 玩爽了，支持一下", color = SteamTextPrimary, fontSize = 16.sp)
-            Spacer(modifier = Modifier.height(4.dp))
-            Text("如果这个应用给你带来了快乐，欢迎支持一下开发者", color = SteamTextMuted, fontSize = 13.sp)
-            Spacer(modifier = Modifier.height(12.dp))
-            OutlinedButton(
-                onClick = { showDonationDialog = true },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(4.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = SteamLightBlue)
-            ) { Text("☕ 支持一下") }
-        }
-
-        Spacer(modifier = Modifier.height(24.dp))
 
         // Top-up settings
         Column(
@@ -407,14 +383,6 @@ viewModel: ProfileViewModel = hiltViewModel()
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        Text(
-            text = "V0.2 · 模拟演示 · 非真实Steam账号",
-            color = SteamTextMuted,
-            style = MaterialTheme.typography.bodySmall
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
         OutlinedButton(
             onClick = { viewModel.logout() },
             modifier = Modifier.fillMaxWidth(),
@@ -422,6 +390,44 @@ viewModel: ProfileViewModel = hiltViewModel()
             colors = ButtonDefaults.outlinedButtonColors(contentColor = SteamTextSecondary)
         ) {
             Text("退出登录")
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // About section
+        Column(
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = "关于项目与作者 iambest1",
+                color = SteamTextPrimary,
+                fontSize = 16.sp
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "SteamStore 是一个非官方的 Steam 商店模拟应用，仅供学习交流。",
+                color = SteamTextMuted,
+                fontSize = 13.sp
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "V0.2 · 模拟演示 · 非真实Steam账号",
+                color = SteamTextMuted,
+                fontSize = 12.sp
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = "GitHub: https://github.com/iambest1-hue/steamstore",
+                color = SteamLightBlue,
+                fontSize = 13.sp,
+                modifier = Modifier.clickable {
+                    val intent = android.content.Intent(
+                        android.content.Intent.ACTION_VIEW,
+                        android.net.Uri.parse("https://github.com/iambest1-hue/steamstore")
+                    ).apply { addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK) }
+                    context.startActivity(intent)
+                }
+            )
         }
     }
 
@@ -472,120 +478,6 @@ viewModel: ProfileViewModel = hiltViewModel()
         }
     }
 
-    // Donation result
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        viewModel.donationResult.collect { result ->
-            donationResultText = result
-        }
-    }
-
-    // Amount selection dialog
-    if (showDonationDialog) {
-        val amounts = listOf(1.0, 3.0, 6.0)
-        var selectedAmount by remember { mutableStateOf(1.0) }
-        var customAmount by remember { mutableStateOf("") }
-
-        AlertDialog(
-            onDismissRequest = { showDonationDialog = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    donationAmount = if (customAmount.isNotBlank()) (customAmount.toDoubleOrNull() ?: 1.0).coerceIn(1.0, 999.0) else selectedAmount
-                    showDonationDialog = false
-                    showPaymentDialog = true
-                }) { Text("下一步", color = SteamLightBlue) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDonationDialog = false }) { Text("取消", color = SteamTextSecondary) }
-            },
-            containerColor = SteamDarkNavy,
-            title = { Text("选择金额", color = SteamTextPrimary) },
-            text = {
-                Column {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        amounts.forEach { a ->
-                            OutlinedButton(
-                                onClick = { selectedAmount = a; customAmount = "" },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(4.dp),
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    contentColor = if (selectedAmount == a && customAmount.isEmpty()) SteamLightBlue else SteamTextSecondary
-                                )
-                            ) { Text("¥%.0f".format(a)) }
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = customAmount,
-                        onValueChange = { v ->
-                            customAmount = v.filter { c -> c.isDigit() || c == '.' }
-                            if (customAmount.isNotBlank()) selectedAmount = 0.0
-                        },
-                        label = { Text("自定义金额") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(4.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = SteamLightBlue, unfocusedBorderColor = SteamTextMuted,
-                            focusedLabelColor = SteamLightBlue, unfocusedLabelColor = SteamTextMuted,
-                            cursorColor = SteamLightBlue, focusedTextColor = SteamTextPrimary, unfocusedTextColor = SteamTextPrimary
-                        )
-                    )
-                }
-            }
-        )
-    }
-
-    // Payment method dialog
-    if (showPaymentDialog) {
-        AlertDialog(
-            onDismissRequest = { showPaymentDialog = false },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { showPaymentDialog = false }) { Text("取消", color = SteamTextSecondary) }
-            },
-            containerColor = SteamDarkNavy,
-            title = { Text("选择支付方式", color = SteamTextPrimary) },
-            text = {
-                Column {
-                    Text("捐赠金额：¥%.2f".format(donationAmount), color = SteamTextMuted, fontSize = 13.sp)
-                    Spacer(modifier = Modifier.height(16.dp))
-                    OutlinedButton(
-                        onClick = {
-                            viewModel.donate(context, donationAmount, "alipay")
-                            showPaymentDialog = false
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(4.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = SteamLightBlue)
-                    ) { Text("支付宝") }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedButton(
-                        onClick = {
-                            viewModel.donate(context, donationAmount, "wechat")
-                            showPaymentDialog = false
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(4.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = SteamLightBlue)
-                    ) { Text("微信支付") }
-                }
-            }
-        )
-    }
-
-    // Success dialog
-    if (donationResultText.isNotBlank()) {
-        AlertDialog(
-            onDismissRequest = { donationResultText = "" },
-            containerColor = SteamDarkNavy,
-            title = { Text("🎉 感谢支持！", color = SteamTextPrimary) },
-            text = { Text(donationResultText, color = SteamTextMuted) },
-            confirmButton = {
-                TextButton(onClick = { donationResultText = "" }) { Text("确定", color = SteamLightBlue) }
-            }
-        )
-    }
 }
 
 private fun getNextTopUpText(lastTopUpTime: Long, frequency: String): String {

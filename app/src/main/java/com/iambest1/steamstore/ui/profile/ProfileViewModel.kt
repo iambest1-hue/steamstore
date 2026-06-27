@@ -1,18 +1,12 @@
 package com.iambest1.steamstore.ui.profile
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.iambest1.steamstore.data.donation.DonationConfig
 import com.iambest1.steamstore.data.local.PlayTimeConfig
 import com.iambest1.steamstore.data.local.PlayTimeConfigManager
 import com.iambest1.steamstore.data.local.UserEntity
 import com.iambest1.steamstore.data.repository.UserRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -36,9 +30,6 @@ class ProfileViewModel @Inject constructor(
     private val _toastMessage = MutableSharedFlow<String>()
     val toastMessage: SharedFlow<String> = _toastMessage
 
-    private val _donationResult = MutableSharedFlow<String>()
-    val donationResult: SharedFlow<String> = _donationResult
-
     init {
         viewModelScope.launch { userRepository.checkAndApplyTopUp() }
     }
@@ -61,39 +52,6 @@ class ProfileViewModel @Inject constructor(
     fun updatePlayTimeConfig(max: Int) {
         viewModelScope.launch {
             playTimeConfigManager.updateConfig(max)
-        }
-    }
-
-    fun donate(context: Context, amount: Double, method: String) {
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                when (method) {
-                    "alipay" -> {
-                        if (DonationConfig.ALIPAY_QR_URL.isNotBlank()) {
-                            Intent(Intent.ACTION_VIEW, Uri.parse(DonationConfig.ALIPAY_QR_URL)).apply {
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                context.startActivity(this)
-                            }
-                        } else {
-                            throw IllegalArgumentException("URL not configured")
-                        }
-                    }
-                    "wechat" -> {
-                        if (DonationConfig.WECHAT_PAY_URL.isNotBlank()) {
-                            Intent(Intent.ACTION_VIEW, Uri.parse(DonationConfig.WECHAT_PAY_URL)).apply {
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                context.startActivity(this)
-                            }
-                        } else {
-                            throw IllegalArgumentException("URL not configured")
-                        }
-                    }
-                }
-            } catch (_: ActivityNotFoundException) {
-                _donationResult.emit("感谢支持！\n你慷慨解囊了 ¥%.2f".format(amount))
-            } catch (_: Exception) {
-                _donationResult.emit("感谢支持！\n你慷慨解囊了 ¥%.2f".format(amount))
-            }
         }
     }
 

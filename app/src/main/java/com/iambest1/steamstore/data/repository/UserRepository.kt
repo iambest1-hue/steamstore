@@ -57,9 +57,17 @@ class UserRepository @Inject constructor(
             else -> return
         }
 
-        if (user.lastTopUpTime == 0L || now - user.lastTopUpTime >= intervalMs) {
+        if (user.lastTopUpTime == 0L) {
+            // 首次：到账一个周期
             userDao.updateBalance(id, user.balance + user.autoTopUpAmount)
             userDao.updateLastTopUpTime(id, now)
+        } else if (now - user.lastTopUpTime >= intervalMs) {
+            // 计算间隔了多少个周期，按周期数累加到账
+            val intervals = (now - user.lastTopUpTime) / intervalMs
+            val totalAmount = user.autoTopUpAmount * intervals
+            userDao.updateBalance(id, user.balance + totalAmount)
+            // 推进到最后一个已到账周期末尾（而非 now），下次继续累积
+            userDao.updateLastTopUpTime(id, user.lastTopUpTime + intervals * intervalMs)
         }
     }
 }
